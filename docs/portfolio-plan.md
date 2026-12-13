@@ -1,7 +1,7 @@
 # 作品化改造计划
 
 > 建立日期：2026-12-13。每个新会话先读「进度」表，做完一项就更新它。
-> 本计划取代 `tasks/hono-migration-tasks/` 里的 HONO-014 ~ HONO-026（原 `app.ts` 拆分任务包）。
+> 本计划取代已删除的 `tasks/hono-migration-tasks/` 里的 HONO-014 ~ HONO-026（原 `app.ts` 拆分任务包）。
 
 ## 目标
 
@@ -53,7 +53,7 @@
 | 7.4 | 登录后的页面，一次会话做一到两屏：`/record` → `/review` 和复习会话 → `/app` → `/decks` → 登录注册和 `/me` | 每屏两张截图；门禁通过 | 7.2 | 未开始 |
 | 7.5 | 收尾：加「不得出现 `orange-` / `amber-` 类名」的检查 | 检查在故意违规时会报错 | 7.3、7.4 | 未开始 |
 | **P8** | **MCP 接入** | | | |
-| 8.1 | 探针：`/mcp` 挂进现有应用；密钥插件和现有登录的兼容性；OMP 的接入方式 | 一个最小工具能被 Claude Code 调通；三件事各有结论 | -（在临时分支上做，不依赖 P3 的拆分） | 未开始（准备清单 B2） |
+| 8.1 | 探针：`/mcp` 挂进现有应用；密钥插件和现有登录的兼容性；OMP 的接入方式 | 一个最小工具能被 Claude Code 调通；三件事各有结论 | -（在临时分支上做，不依赖 P3 的拆分） | 已完成（2026-12-13）。三件事都走通：`createMcpHandler` 可用，密钥插件 1.5.3 兼容，OMP 能直接连；结论见 P8「形态」「身份」。代码在本地分支 `spike/mcp`（`88a313a`），只作参考，不合并 |
 | 8.2 | 个人 API 密钥：插件、数据库迁移、「我的」页面的创建和吊销 | 密钥在 `/mcp` 以外的接口上无效 | 8.1、3.3 | 未开始 |
 | 8.3 | 三个工具和测试 | P8「测试」各条通过 | 8.2、4.1 | 未开始 |
 | 8.4 | 用真实客户端验证两种用法；README 加接入说明 | 会话输出附上 | 8.3 | 未开始 |
@@ -70,11 +70,11 @@
 
 | 编号 | 做什么 | 结果用在哪 |
 |---|---|---|
-| A1 | Cloudflare 后台 → `say-right-hono` → 设置 → 变量和机密：`BETTER_AUTH_SECRET`、`LLM_MODE`、`LLM_API_KEY`、`LLM_MODEL` 这四个各自有没有、类型是明文还是机密，以及 `LLM_MODE` 的值。只报名字、类型和这一个值，不报密钥 | `LLM_MODE` 的值直接回答待确认第 1 条。`BETTER_AUTH_SECRET` 如果不存在，线上用的就是源码里那个公开的默认值，步骤 3.4 不能简单改成「缺失即报错」（一改所有人的密码都失效），要另行设计 |
-| A2 | 在 D1 后台的控制台里对 `say-right` 库执行两条查询。第一条：`SELECT name FROM d1_migrations;`。第二条：`SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM cards) AS cards, (SELECT count(*) FROM review_logs) AS review_logs;`。另外确认 GitHub 里的 `CLOUDFLARE_API_TOKEN` 有没有 D1 的编辑权限 | 第一条应当返回 `drizzle/` 目录里的两个文件名；返回别的内容，或者报「没有这张表」，也是一个答案，说明流水线自动迁移不能直接开（见「线上数据库迁移」）。第二条决定 1.4 重放旧数据要多谨慎：只有你自己的数据和有别人的数据，做法不同 |
-| A3 | 回答待确认第 2、3、4、5 条 | 3.4 的清理范围；B1 是否按「CI 对齐到本机」执行 |
+| A1 | Cloudflare 后台 → `say-right-hono` → 设置 → 变量和机密：`BETTER_AUTH_SECRET`、`LLM_MODE`、`LLM_API_KEY`、`LLM_MODEL` 这四个各自有没有、类型是明文还是机密，以及 `LLM_MODE` 的值。只报名字、类型和这一个值，不报密钥 | `LLM_MODE` 的值直接回答待确认第 1 条。`BETTER_AUTH_SECRET` 如果不存在，线上用的就是源码里那个公开的默认值，步骤 3.4 不能简单改成「缺失即报错」（一改所有人的密码都失效），要另行设计。**已完成（2026-12-13）**：四个变量都有配置，`LLM_MODE` 是 `provider`。所以 3.4 可以按「缺失即报错」做 |
+| A2 | 在 D1 后台的控制台里对 `say-right` 库执行两条查询。第一条：`SELECT name FROM d1_migrations;`。第二条：`SELECT (SELECT count(*) FROM users) AS users, (SELECT count(*) FROM cards) AS cards, (SELECT count(*) FROM review_logs) AS review_logs;`。另外确认 GitHub 里的 `CLOUDFLARE_API_TOKEN` 有没有 D1 的编辑权限 | 第一条应当返回 `drizzle/` 目录里的两个文件名；返回别的内容，或者报「没有这张表」，也是一个答案，说明流水线自动迁移不能直接开（见「线上数据库迁移」）。第二条决定 1.4 重放旧数据要多谨慎：只有你自己的数据和有别人的数据，做法不同。**已完成（2026-12-13）**：迁移记录是 `0000_wooden_power_man.sql` 和 `0001_windy_mad_thinker.sql`，和 `drizzle/` 一致；令牌有 D1 编辑权限，自动迁移的两个前提都满足。线上有 3 个用户、11 张卡、16 条复习日志。**还差一问**：3 个用户是否都是 Kai Li 自己的账号（影响 1.4） |
+| A3 | 回答待确认第 2、3、4、5 条 | 3.4 的清理范围；B1 是否按「CI 对齐到本机」执行。**已完成（2026-12-13），四条都已定** |
 | A4 | 在 AIHubMix 新建线上专用密钥并设额度，放进 Cloudflare 的机密 | P4 上线前完成即可 |
-| A5 | 导出自己的卡片，手工标注 15 条 | 步骤 5.3 |
+| A5 | 导出自己的卡片，手工标注 15 条 | 步骤 5.3。两件事时间不同：卡片是评测 A 的中文原句来源；15 条打分要等 5.2 的评分标准做好、译文生成之后才能做。线上一共只有 11 张卡（2026-12-13），不够评测 A 要的 40 ~ 60 条，不足的要另外补写 |
 
 ### B 组：交给执行会话
 
@@ -137,10 +137,10 @@ MCP 部分，三个问题各要一个结论：
 
 ## 待 Kai Li 确认
 
-1. 线上演示目前接的是真实模型还是固定桩数据？验证方法：在线上的记录页输入一句内置示例以外的中文（内置的只有「你好」「谢谢」「我想喝水」「你好吗」）。返回了英文就是真实模型；提示生成失败就是固定桩。更直接的办法是看 Cloudflare 后台 `LLM_MODE` 的值（准备清单 A1）。P4 上线依赖这一点。
-2. Postgres → D1 的一次性迁移工具还留不留？范围：`backend-hono/scripts/migration/`、`backend-hono/src/migration/snapshot.ts`、`backend-hono/tests/migration-tools.test.ts`、`package.json` 里三条 `migration:*` 脚本、`docs/HONO-009*.md`、`docs/HONO-010*.md`。迁移已完成，它们现在只是历史记录。
-3. `tasks/` 和 `docs/` 下的旧流程文档（约 3000 行）是否移到 `docs/archive/`。目前原地保留，AGENTS.md 已声明它们不再生效。
-4. 是否删除 `POST /records/save-with-agent`（自动分组）。它名义上是 Agent，实际是 `decideDeckName` 里的关键词匹配，生产代码里还带着 `__AGENT_ERROR__` 这类测试暗号。不区分大小写搜索 `frontend/src`、`frontend/tests`、`backend-hono/tests`，除 `recordApi.ts` 里的 `saveRecordWithAgent` 函数本身外没有任何调用。README 的 Roadmap 写的是「重新评估后再决定去留」，所以这里不替你定。建议删除；保留的话就不能再叫 Agent。
+1. ~~线上演示接的是真实模型还是固定桩数据~~ **已确认（2026-12-13）**：Cloudflare 后台的 `LLM_MODE` 是 `provider`，接的是真实模型。
+2. ~~Postgres → D1 的一次性迁移工具还留不留~~ **已定：删除（2026-12-13）**。脚本、`snapshot.ts`、对应的测试、`package.json` 里三条 `migration:*` 脚本和 HONO-009、HONO-010 两份手册都已删除。`@libsql/client` 其他测试还在用，保留。剩一处：`backend-hono/.env.example` 里只给它用的 `POSTGRES_DATABASE_URL`，由 Kai Li 删。
+3. ~~旧流程文档是否移到 `docs/archive/`~~ **已定：直接删除（2026-12-13）**。`tasks/` 全部和 `docs/` 下 10 份旧文档已删，需要时从 git 历史找。保留讲现有语音功能的 `docs/语音功能实现思路与问题复盘-2026-04-04.md`。
+4. ~~是否删除 `POST /records/save-with-agent`~~ **已定：删除（2026-12-13）**。接口、`decideDeckName`、前端的 `saveRecordWithAgent`、契约 v0.4 和 README Roadmap 里的对应一行都已删除。
 5. 本机的 pnpm 是 11.6，CI 固定用 10。pnpm 11 要求逐个决定依赖的构建脚本能否运行，没决定时门禁命令会中止。2026-12-13 中午 `frontend/` 和 `backend-hono/` 下各出现了一个 `pnpm-workspace.yaml`（把 esbuild、sharp、workerd 的构建脚本设为不运行），之后本机的 `pnpm lint` 和 `pnpm check` 都能跑完。建议把这两个文件提交，并把 CI 对齐到本机的 Node 24 和 pnpm 11（理由见准备清单 B1 第 2 条）。B1 默认按这个建议执行；不同意的话在发起 B1 之前说。**已按建议执行（2026-12-13）**：两个文件和 CI 改动已提交在 `chore/toolchain-fsrs-spike` 分支上，未推送。
 
 ## 模型提供方：AIHubMix
@@ -173,15 +173,27 @@ MCP 部分，三个问题各要一个结论：
 | `gemini-3.5-flash-lite` | 0.30 | 2.50 | 0.7 ~ 1.3 秒 | 支持 |
 | `gpt-4.1-mini` | 0.40 | 1.60 | 0.7 ~ 0.8 秒 | 支持 |
 | `qwen3.7-flash` | 0.028 | 0.113 | 0.7 秒 | 支持 |
-| `gpt-4o-mini`（现用） | 0.15 | 0.60 | 未查 | 能力列表里没有列出 |
+| `gpt-4o-mini`（现用） | 0.15 | 0.60 | 未查 | 能力列表里没有列出，实测可用 |
 | `gpt-5-mini` | 0.25 | 2.00 | 2.7 ~ 8.4 秒 | 支持 |
+
+实测（2026-12-13，步骤 B2，共 50 次调用）。用 `adapter.ts` 现有的生成和打分提示词各调 5 次，温度 0.1，都走 `/v1/chat/completions`。延迟是在本机测的，不代表 Workers 上的延迟。
+
+| 模型 | 接受温度 0.1 | 生成：中位数 / 最大 | 打分：中位数 / 最大 | 超过 10 秒 | `json_schema` 生效 | `X-Structured-Output-Degraded` |
+|---|---|---|---|---|---|---|
+| `gpt-4o-mini` | 是 | 1.3 / 1.7 秒 | 1.3 / 1.3 秒 | 0/10 | 2/2 | 没有出现 |
+| `claude-haiku-5-5` | 是 | 0.6 / 0.8 秒 | 1.8 / 3.0 秒 | 0/10 | 2/2 | 没有出现 |
+| `gemini-3.5-flash-lite` | 是 | 0.8 / 0.9 秒 | 1.2 / 1.5 秒 | 0/10 | 2/2 | 没有出现 |
+| `qwen3.7-flash` | 是 | 10.8 / 18.0 秒 | 12.4 / 18.2 秒 | 7/10 | 2/2 | 没有出现 |
+
+- 40 次生成和打分的返回内容都能按适配器的规则解析。
+- `qwen3.7-flash` 慢，是因为默认开着思考模式。加上 `enable_thinking: false` 后，2 次生成分别是 1.2 秒和 1.4 秒；打分和结构化输出在这个模式下没有测。
 
 怎么选：
 
 - **价格不是决定因素。** 一次生成按 150 个输入 token、60 个输出 token 估算，表里最贵的一行也不到 0.02 美分一次。按免登录每天 200 次算，一个月在 0.07 ~ 1.2 美元之间。
 - **真正区分它们的是三件事**：英文是否自然（要靠 P5 的评测，目前没有数据）；延迟（适配器的超时是 10 秒，`gpt-5-mini` 页面显示的延迟已经接近它，不适合）；是否支持结构化输出（现用的 `gpt-4o-mini` 没有列出）。
-- **所以不在这里指定赢家。** 步骤 5.4 用同一份数据集对比 `claude-haiku-5-5`、`gemini-3.5-flash-lite`、`qwen3.7-flash` 三个不同厂商的模型，以 `gpt-4o-mini` 作为现状基线，再定 `LLM_MODEL`。
-- 适配器把温度写死为 0.1。对比前先确认每个候选模型都接受这个参数。
+- **所以不在这里指定赢家。** 步骤 5.4 用同一份数据集对比 `claude-haiku-5-5` 和 `gemini-3.5-flash-lite`，以 `gpt-4o-mini` 作为现状基线，再定 `LLM_MODEL`。`qwen3.7-flash` 按现在的适配器有七成调用会超过 10 秒超时，已从名单里去掉；如果适配器以后支持传 `enable_thinking: false`，可以加回来。
+- 适配器把温度写死为 0.1，上面四个模型都接受（已实测）。
 - 评审模型选一个更强、且和被评模型不同厂商的模型，在 5.4 时到模型页面查价后定。
 - 语音转写保持 `whisper-large-v3`（0.111 美元 / 小时），它是查到的在售转写模型里最便宜的；`whisper-1` 是 0.006 美元 / 分钟。
 
@@ -356,7 +368,7 @@ previewDueAt(state: SchedulingState, now: number): Record<Rating, number>
 
 ### 现状
 
-[app.ts](../backend-hono/src/app.ts) 一个文件 1600 行，里面同时有：请求校验、登录检查、数据库查询、业务规则、约 20 个路由。
+[app.ts](../backend-hono/src/app.ts) 一个文件约 1450 行，里面同时有：请求校验、登录检查、数据库查询、业务规则、约 20 个路由。
 
 ### 目标结构
 
@@ -389,7 +401,7 @@ backend-hono/src/
 
 ### 验收
 
-`app.ts` 不超过 150 行；lint 规则存在，并有一个故意违规的例子证明它会报错；门禁通过；三次搬代码的提交里接口行为没有变化（测试断言除导入路径外不改）。`save-with-agent` 的去留见「待 Kai Li 确认」第 4 条，确认删除后作为又一次单独提交。
+`app.ts` 不超过 150 行；lint 规则存在，并有一个故意违规的例子证明它会报错；门禁通过；三次搬代码的提交里接口行为没有变化（测试断言除导入路径外不改）。
 
 ---
 
@@ -509,7 +521,8 @@ backend-hono/evals/
 | FSRS 按真实记忆情况排期，不是固定间隔 | README、`landingCopy.ts` 4 处、新主页稿 | 固定阶梯 | P1 |
 | AI：Claude / GPT-4o | README 技术栈表 | 代码只有通用的 OpenAI 兼容接口，默认模型名是 `gpt-4o-mini` | 模型方案定后按实际改写 |
 | streak stats（连续学习天数） | README Features | 后端返回的是累计学习天数，不是连续天数 | 改文案，或实现连续天数 |
-| Group Agent 自动分组 | README Roadmap、契约 v0.4 | 关键词匹配 | 等待确认第 4 条：删除则 Roadmap 去掉；保留则不再叫 Agent |
+| Group Agent 自动分组 | README Roadmap、契约 v0.4 | 接口已删除（2026-12-13） | 已处理：Roadmap 和契约里的内容已去掉 |
+| 「当自动分组无法命中时，系统会回退到默认组」 | `DeckListPage.tsx` 第 505 行的界面提示 | 没有自动分组，卡片由用户手动选组 | 改文案，只保留「默认组不可删除」；7.4 改 `/decks` 时一并处理 |
 | Roadmap：接入真实模型、部署、语音输入均「待做」 | README Roadmap | 适配器、部署流水线、语音转写都已有提交 | 按现状重写 Roadmap |
 | AI 打分 0 ~ 100 并映射四档 | README Highlights | 真实模型路径已实现；质量未度量 | P5 |
 | 环境要求 Node.js 20+ | README、README_CN 第 110 行 | `ts-fsrs` 6 声明需要 Node >= 24，CI 也已改为 24 | 重写 README 时改为 24+ |
@@ -556,7 +569,11 @@ MCP 是让 AI 助手调用外部工具的一套通用协议。
 
 - Cloudflare 官方推荐的做法是 `agents` 包里的 `createMcpHandler`（配合 `@modelcontextprotocol/server`）。文档说明它是无状态的，每个请求新建一个服务实例，不需要 Durable Object（Cloudflare 上带持久状态的对象，要额外配置和计费）。
 - 另一个候选是 `@hono/mcp`（0.4.0，Hono 的 MCP 中间件）。两者依赖的 MCP SDK 不是同一个大版本。
-- 用哪个由探针决定：把 `/mcp` 挂进现有 Hono 应用，跑通一个最小工具，`wrangler deploy --dry-run` 通过。两个包和现有应用能否共存都没有验证过。
+- **结论（2026-12-13，步骤 8.1）：用 `createMcpHandler`，从 `agents/mcp/server` 导入。** 它能挂进现有 Hono 应用，不需要 Durable Object；现有测试、lint、类型检查和 `wrangler deploy --dry-run` 都通过；在 `wrangler dev` 下，Claude Code 2.1.346 和 omp 19.0.0 都真实调通了一个返回固定文字的工具。`@hono/mcp` 因此没有试。
+- 版本要配对：`agents@0.36.0` 只接受 `@modelcontextprotocol/server` 2.4.0，装不了最新的 2.5.0。升级 `agents` 时两个一起升。
+- 安装后 pnpm 会要求决定 `core-js-pure` 的构建脚本，探针里在 `pnpm-workspace.yaml` 设为 `false`，没有影响。
+- 打包体积（gzip）从 424 KiB 涨到 567 KiB，包含密钥插件。
+- 上线前要处理：文档说明它默认只接受来自 localhost 和 `workers.dev` 的浏览器来源（`Origin`）。后端如果用自己的域名，要配置 `allowedHostnames` 和 `allowedOriginHostnames`。这一点来自文档，没有实测。
 
 ### 在 Serverless 上运行有没有影响
 
@@ -571,7 +588,21 @@ MCP 是让 AI 助手调用外部工具的一套通用协议。
 没有采用「本地单独跑一个小程序」的形态（stdio 方式）。它同样需要密钥，还要多维护一个包；而 Claude Code 可以直接连远程地址：
 
 
-OMP 是否支持「远程地址 + 自定义请求头」没有核实，探针时一并确认。如果它只支持 stdio，再补一个很薄的本地转发层，工具逻辑仍然只在后端有一份。
+OMP 也能直接连远程地址并带自定义请求头（2026-12-13 用 omp 19.0.0 实测），不需要本地转发层。配置写在项目的 `.omp/mcp.json` 或全局的 `~/.omp/agent/mcp.json`，密钥可以从环境变量取：
+
+```json
+{
+  "mcpServers": {
+    "say-right": {
+      "type": "http",
+      "url": "https://<后端地址>/mcp",
+      "headers": { "Authorization": "Bearer ${SAY_RIGHT_API_KEY}" }
+    }
+  }
+}
+```
+
+OMP 还会自动导入 Claude Code 的 MCP 配置，所以在 Claude Code 里加过之后，OMP 里可能不用再配（来自文档，没有实测）。
 
 ```sh
 claude mcp add --transport http say-right https://<后端地址>/mcp --header "Authorization: Bearer <你的密钥>"
@@ -581,8 +612,11 @@ claude mcp add --transport http say-right https://<后端地址>/mcp --header "A
 
 现在的登录靠浏览器 cookie，命令行里的助手用不了，所以需要个人 API 密钥。
 
-- 用 better-auth 的官方插件 `@better-auth/api-key`。文档说明：密钥默认只存哈希值，支持过期时间和按密钥限速。它和项目现用的 better-auth 版本、D1 是否兼容，探针时确认。
-- **密钥只在 `/mcp` 路径上有效。** 插件有一个开关能让密钥在所有接口上等同于登录，官方文档自己提醒「密钥泄露就等于账号被冒用」。所以不开这个开关，只在 `/mcp` 的处理函数里显式校验密钥并取出用户。这样密钥泄露时，对方最多只能做 MCP 工具允许的事。
+- 用 better-auth 的官方插件 `@better-auth/api-key`。文档说明：密钥默认只存哈希值，支持过期时间和按密钥限速。
+- **结论（2026-12-13，步骤 8.1）：兼容，但要用 `@better-auth/api-key@1.5.3`**，它精确对应项目现在锁定的 better-auth 1.5.3。插件最新的 1.7.30 要求先把 better-auth 升到 1.7.30，升级没有验证过。在本地 D1 上，注册、登录、错误密码被拒、创建和吊销密钥都正常，现有的密码哈希不受影响；库里存的是哈希，列表接口不返回明文。
+- **默认限速必须改。** 插件默认每把密钥 24 小时只能用 10 次，实测第 11 次起被拒。而客户端连接一次、调一次工具就要用掉 5 次左右（omp 一次会话 5 次）。探针里用的是每分钟 60 次，正式值在 8.2 定。另外，限速和密钥无效在探针里都返回 401，正式实现要区分开，限速返回 429。
+- 插件要新增一张 `apikey` 表，8.2 用正式迁移创建。探针的表只建在临时目录里，已删除。
+- **密钥只在 `/mcp` 路径上有效。** 插件有一个开关能让密钥在所有接口上等同于登录，官方文档自己提醒「密钥泄露就等于账号被冒用」。所以不开这个开关，只在 `/mcp` 的处理函数里显式校验密钥并取出用户。这样密钥泄露时，对方最多只能做 MCP 工具允许的事。**已实测（2026-12-13）**：这个开关（`enableSessionForAPIKeys`）默认就是关的；把密钥放进 `x-api-key` 或 `Authorization` 去请求 `/decks`、`/api/auth/session`、`/api/auth/api-key/list` 都返回 401；反过来，只带登录 cookie 请求 `/mcp` 也是 401；密钥吊销后立即失效。
 - 「我的」页面加密钥管理：创建（明文只显示一次）、列出（名称、创建时间、最近使用）、吊销。
 - MCP 规范里授权是可选的；规范描述的正式方式是 OAuth，没有提静态密钥。用请求头带密钥对 Claude Code 可行。只支持 OAuth 的客户端暂时连不上，这一点接受，以后需要时再加 OAuth。
 
