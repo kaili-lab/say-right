@@ -154,7 +154,6 @@ LLM_BASE_URL=https://api.openai.com/v1   # 或任何 OpenAI 兼容端点
 ## 路线图
 
 - [ ] 接入真实 LLM 生成英文 — API 契约已定义，Provider 待接入
-- [ ] 重新评估 Group Agent 可用性，仅在明显优于手动选组时保留
 - [ ] 复习 AI 评分接入真实模型 — Stub 已完成，待连接
 - [ ] 部署到 Cloudflare Workers + D1（生产环境）
 - [ ] 语音输入：说中文 → 自动转文字 → 生成英文（v2）

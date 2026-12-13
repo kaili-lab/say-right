@@ -154,7 +154,6 @@ LLM_BASE_URL=https://api.openai.com/v1   # or any OpenAI-compatible endpoint
 ## Roadmap
 
 - [ ] Real LLM integration for English generation — API contract defined, provider connection pending
-- [ ] Re-evaluate Group Agent usability and keep it only if it beats manual deck selection
 - [ ] AI review scoring with live model — stub complete, wiring pending
 - [ ] Deploy to Cloudflare Workers + D1 (production)
 - [ ] Voice input: speak Chinese → auto transcribe → generate English (v2)

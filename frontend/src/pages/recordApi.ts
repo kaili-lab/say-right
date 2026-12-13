@@ -10,14 +10,6 @@ export type RecordSaveResult = {
   deckName: string;
 };
 
-export type RecordSaveWithAgentResult = {
-  cardId: string;
-  deckId: string;
-  deckName: string;
-  deckCreated: boolean;
-  fallbackUsed: boolean;
-};
-
 type RecordGenerateApiResponse = {
   generated_text: string;
 };
@@ -26,14 +18,6 @@ type RecordSaveApiResponse = {
   card_id: string;
   deck_id: string;
   deck_name: string;
-};
-
-type RecordSaveWithAgentApiResponse = {
-  card_id: string;
-  deck_id: string;
-  deck_name: string;
-  deck_created: boolean;
-  fallback_used: boolean;
 };
 
 export class RecordGenerateApiError extends Error {
@@ -130,35 +114,5 @@ export async function saveRecordToDeck(
     cardId: payload.card_id,
     deckId: payload.deck_id,
     deckName: payload.deck_name,
-  };
-}
-
-export async function saveRecordWithAgent(
-  params: { sourceText: string; generatedText: string },
-  fetchImpl: typeof fetch = fetch,
-): Promise<RecordSaveWithAgentResult> {
-  const response = await fetchWithAuth(`${getApiBaseUrl()}/records/save-with-agent`, {
-    method: "POST",
-    headers: buildRequestHeaders(),
-    body: JSON.stringify({
-      source_text: params.sourceText,
-      generated_text: params.generatedText,
-      source_lang: "zh",
-      target_lang: "en",
-    }),
-  }, fetchImpl);
-
-  if (!response.ok) {
-    const detail = await parseErrorMessage(response);
-    throw new RecordGenerateApiError(detail, response.status);
-  }
-
-  const payload = (await response.json()) as RecordSaveWithAgentApiResponse;
-  return {
-    cardId: payload.card_id,
-    deckId: payload.deck_id,
-    deckName: payload.deck_name,
-    deckCreated: payload.deck_created,
-    fallbackUsed: payload.fallback_used,
   };
 }

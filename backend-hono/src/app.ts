@@ -194,21 +194,6 @@ const recordSaveSchema = z.object({
   target_lang: z.literal('en')
 });
 
-const saveWithAgentSchema = z.object({
-  source_text: z
-    .string()
-    .max(200)
-    .transform((value) => value.trim())
-    .refine((value) => value.length > 0, 'source_text must not be empty'),
-  generated_text: z
-    .string()
-    .max(500)
-    .transform((value) => value.trim())
-    .refine((value) => value.length > 0, 'generated_text must not be empty'),
-  source_lang: z.literal('zh'),
-  target_lang: z.literal('en')
-});
-
 const reviewDeckSessionParamSchema = z.object({
   deckId: z
     .string()
@@ -655,46 +640,6 @@ async function isCardBoundToSession(db: Database, sessionId: string, cardId: str
 
 function isUniqueConstraintError(error: unknown) {
   return error instanceof Error && /unique/i.test(error.message);
-}
-
-function decideDeckName(sourceText: string, generatedText: string) {
-  if (sourceText.includes('__AGENT_ERROR__') || generatedText.includes('__AGENT_ERROR__')) {
-    return {
-      deckName: null,
-      fallbackUsed: true
-    };
-  }
-
-  if (
-    sourceText.includes('__INVALID_DECK_NAME__') ||
-    generatedText.includes('__INVALID_DECK_NAME__')
-  ) {
-    return {
-      deckName: null,
-      fallbackUsed: true
-    };
-  }
-
-  const normalized = `${sourceText} ${generatedText}`.toLowerCase();
-  if (normalized.includes('travel') || sourceText.includes('旅行')) {
-    return {
-      deckName: 'Travel',
-      fallbackUsed: false
-    };
-  }
-
-  if (normalized.includes('food') || sourceText.includes('吃')) {
-    return {
-      deckName: 'Food',
-      fallbackUsed: false
-    };
-  }
-
-  const digest = createHash('sha1').update(sourceText, 'utf8').digest('hex').slice(0, 6);
-  return {
-    deckName: `Auto-${digest}`,
-    fallbackUsed: false
-  };
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -1495,99 +1440,6 @@ export function createApp(options: AppOptions = {}) {
           card_id: cardId,
           deck_id: deck.deckId,
           deck_name: deck.name
-        },
-        201
-      );
-    }
-  );
-
-  app.post(
-    '/records/save-with-agent',
-    zValidator('json', saveWithAgentSchema, createValidationHook('body')),
-    async (c) => {
-      const db = resolveDb(c);
-      const currentUser = c.get('currentUser');
-      const payload = c.req.valid('json');
-
-      const defaultDeck = await ensureDefaultDeck(db, currentUser.userId);
-      const decision = decideDeckName(payload.source_text, payload.generated_text);
-
-      let deckCreated = false;
-      let fallbackUsed = decision.fallbackUsed;
-      let targetDeck = defaultDeck;
-
-      if (decision.deckName && !decision.fallbackUsed) {
-        const existing = await findDeckByNameInsensitive(db, currentUser.userId, decision.deckName);
-        if (existing) {
-          targetDeck = existing;
-        } else {
-          const deckId = randomUUID();
-          try {
-            await db.insert(schema.decks).values({
-              deckId,
-              userId: currentUser.userId,
-              name: decision.deckName,
-              isDefault: false,
-              newCount: 0,
-              learningCount: 0,
-              dueCount: 0,
-              createdAt: Date.now()
-            });
-            deckCreated = true;
-            const createdDeck = await findOwnedDeckById(db, currentUser.userId, deckId);
-            if (createdDeck) {
-              targetDeck = createdDeck;
-            } else {
-              fallbackUsed = true;
-              targetDeck = defaultDeck;
-            }
-          } catch (error) {
-            if (isUniqueConstraintError(error)) {
-              const duplicated = await findDeckByNameInsensitive(
-                db,
-                currentUser.userId,
-                decision.deckName
-              );
-              if (duplicated) {
-                targetDeck = duplicated;
-              } else {
-                fallbackUsed = true;
-                targetDeck = defaultDeck;
-              }
-            } else {
-              throw error;
-            }
-          }
-        }
-      }
-
-      const cardId = randomUUID();
-      const now = Date.now();
-      await db.insert(schema.cards).values({
-        cardId,
-        userId: currentUser.userId,
-        deckId: targetDeck.deckId,
-        frontText: payload.source_text,
-        backText: payload.generated_text,
-        sourceLang: payload.source_lang,
-        targetLang: payload.target_lang,
-        dueAt: now,
-        stability: 0,
-        difficulty: 0,
-        reps: 0,
-        lapses: 0,
-        createdAt: now,
-        updatedAt: now
-      });
-      await refreshDeckCounts(db, targetDeck.deckId);
-
-      return c.json(
-        {
-          card_id: cardId,
-          deck_id: targetDeck.deckId,
-          deck_name: targetDeck.name,
-          deck_created: deckCreated,
-          fallback_used: fallbackUsed
         },
         201
       );
