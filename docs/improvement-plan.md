@@ -25,7 +25,7 @@
 | 1.1 | 探针：`ts-fsrs` 能否在 Workers 上打包并运行 | 最小测试通过；在 `wrangler dev` 下真实调用一次调度并拿到结果；`wrangler deploy --dry-run` 通过；写明用 6.x 还是退到 5.2.3，以及 `Reschedule.replay()` 的实际签名 | 0.1 | 已完成（2026-12-13）。用 6.0.1，不需要退到 5.2.3；最小测试、打包、`wrangler dev` 真实运行都通过。签名见 P1「旧数据怎么办」 |
 | 1.2 | `domain/scheduling.ts` 三个纯函数和测试，不碰数据库和接口 | P1「测试」里除数据库往返以外的各条通过 | 1.1 | 未开始 |
 | 1.3 | 数据库迁移；评分接口和新卡创建改用新调度；修改旧断言；流水线在部署前执行线上迁移，并把「取消进行中的运行」改为排队（见「线上数据库迁移」） | `scheduleNextFsrsState` 已删除；状态存取往返测试通过；生成的迁移 SQL 里只有 `ADD COLUMN`，没有重建表（见「线上数据库迁移」） | 1.2 | 未开始 |
-| 1.4 | 重放脚本，在本地 D1 上演练 | 演练输出附在会话里；线上应用由 Kai Li 执行 | 1.3 | 未开始 |
+| 1.4 | 清空旧卡片和复习数据的 SQL，在本地 D1 上演练（原为重放脚本，2026-12-13 改） | 演练输出附在会话里；线上由 Kai Li 在合并推送之前执行 | 1.3 | 未开始 |
 | 1.5 | 会话接口返回四种评分各自的下次时间；新契约文件；前端评分按钮显示真实间隔 | 按钮文字来自接口 | 1.3 | 未开始 |
 | **P2** | **复习相关的数据正确性** | | | |
 | 2.1 | 评分原子化、`request_id` 防重复、防并发覆盖（含前端发送 `request_id`；后端把它当作可选字段） | 重复提交只产生一条日志；并发时一个成功一个 409；批量写入、重复提交、并发这几条测试跑在本地 D1 模拟器上，探针不通时退回手动实跑一次（见 2.1）；生成的迁移 SQL 里没有重建表 | 1.3 | 未开始 |
@@ -108,7 +108,7 @@ P1 → P2 → P7 → P3 → P4 → P5 → P8 → P9 → P6。阶段内的步骤�
 
 | 阶段 | 分支 | 步骤 | 阶段中途要停的地方 | 阶段结束后 Kai Li 做的事 |
 |---|---|---|---|---|
-| P1 | `phase/p1-fsrs` | 1.2 → 1.3 → 1.4 → 1.5 | 无 | 检查 → 合并推送 → 流水线通过后，按 P1「旧数据怎么办」在线上重放旧数据：导出日志、生成 SQL、人工检查、应用 |
+| P1 | `phase/p1-fsrs` | 1.2 → 1.3 → 1.4 → 1.5 | 无 | 检查 → 按 P1「旧数据怎么办」在线上清空旧卡片和复习数据 → 合并推送。先清空后上线，顺序不能换 |
 | P2 | `phase/p2-review-correctness` | 2.1 → 2.2 → 2.3 | 无 | 检查 → 合并推送 |
 | P7 | `phase/p7-redesign` | 7.1 → 7.2 → 7.3 → 7.4 → 7.5 | 7.3 做完停一次，给 Kai Li 看主页；方向不对就在这里改，免得错到每一屏 | 看截图 → 合并推送。整个改版一次合并，线上不会出现半新半旧 |
 | P3 | `phase/p3-split` | 3.1 → 3.2 → 3.3 → 3.4 | 无 | 检查 → 合并推送 → 流水线通过后，按 P3「更换线上的登录密钥」的四步操作，顺序不能换 |
@@ -380,39 +380,26 @@ previewDueAt(state: SchedulingState, now: number): Record<Rating, number>
 
 ### 数据库
 
-新增一次 Drizzle 迁移，给 `cards` 表加四列：`state`、`learning_step`、`scheduled_days`、`last_review_at`。四列都带默认值：`state` 存文字（`new / learning / review / relearning`），默认 `new`；两个数字列默认 0；`last_review_at` 允许为空。这样旧代码在迁移之后、新代码上线之前仍能正常插入（见「线上数据库迁移」）。**新列不加 CHECK 约束**，`state` 的取值由代码保证：给已有的表加约束会让生成工具重建整张 `cards` 表，而重建会连带清空 `review_logs`，1.4 的重放正要用它。迁移里应当只有四条 `ALTER TABLE ... ADD COLUMN`。原有的 `due_at / stability / difficulty / reps / lapses` 沿用。`review_logs.fsrs_snapshot` 的 JSON 里加一个 `algorithm: 'FSRS-6'` 字段，日后换算法时能分辨每条记录是哪一版算出来的。
+新增一次 Drizzle 迁移，给 `cards` 表加四列：`state`、`learning_step`、`scheduled_days`、`last_review_at`。四列都带默认值：`state` 存文字（`new / learning / review / relearning`），默认 `new`；两个数字列默认 0；`last_review_at` 允许为空。这样旧代码在迁移之后、新代码上线之前仍能正常插入（见「线上数据库迁移」）。**新列不加 CHECK 约束**，`state` 的取值由代码保证：给已有的表加约束会让生成工具重建整张 `cards` 表，而重建会连带清空 `review_logs`。迁移里应当只有四条 `ALTER TABLE ... ADD COLUMN`。原有的 `due_at / stability / difficulty / reps / lapses` 沿用。`review_logs.fsrs_snapshot` 的 JSON 里加一个 `algorithm: 'FSRS-6'` 字段，日后换算法时能分辨每条记录是哪一版算出来的。
 
 ### 旧数据怎么办
 
-已经复习过的卡片，库里的 `stability / difficulty` 是旧阶梯算出来的，没有意义。但 `review_logs` 里保存了每张卡每次的评分和时间，所以可以**按时间顺序把日志重新喂给真正的调度器**，重建出正确的状态。
+**清空，不重放（2026-12-13，Kai Li 定）。** 线上的卡片和复习数据都是试用产生的，不值得为它写重放脚本。原来的设计是把 `review_logs` 按时间顺序重新喂给调度器、重建每张卡的状态，需要时从 git 历史找。
 
-- 库在 `ts-fsrs/reschedule` 子路径下自带重放功能。6.0.1 类型定义里的实际签名（2026-12-13 核实）：
+- 必须**先清空，再上线新代码**。旧阶梯给第一次就评 again / hard 的卡留下 0.1 ~ 0.3 的难度值，而 `ts-fsrs` 要求难度至少为 1，遇到这种卡会直接抛错（2026-12-13 实测）：评分接口返回 500，1.5 之后含这种卡的整个复习会话也打不开。清空之后没有这种卡，所以代码里不做兼容处理。
+- 清空和上线之间不要在线上复习。万一有人复习了，上线后把同一份 SQL 再执行一次。
+- 范围：所有用户的卡片、复习会话、会话里的卡片、复习日志，并把卡组上的三个计数归零。**账号和卡组保留。**
+- 语句（在 Cloudflare 后台的 D1 控制台执行，不可恢复，执行前先看一遍行数）：
 
-  ```ts
-  class Reschedule<Scheduler extends AnySchedulerCore> {
-    constructor(scheduler: Scheduler);
-    replay(
-      input: ReplayInput<MemoryStateOf<Scheduler>, TimeOf<Scheduler>>, // { history, initialState? }
-      options?: RescheduleOptions                                      // { sortHistory?: boolean }，默认 true
-    ): ReplayResult<MemoryStateOf<Scheduler>>;                         // { memoryState, memoryStates }
-    reschedule(
-      input: RescheduleInput<CardOf<Scheduler>, TimeOf<Scheduler>>,    // { history, initialCard? }
-      options?: RescheduleOptions
-    ): RescheduleResult<Scheduler>;                                    // { results, card }
-  }
-  // history 的每一项是 { rating, reviewTime }
+  ```sql
+  DELETE FROM review_logs;
+  DELETE FROM review_session_cards;
+  DELETE FROM review_sessions;
+  DELETE FROM cards;
+  UPDATE decks SET new_count = 0, learning_count = 0, due_count = 0;
   ```
 
-  两个方法的区别：`replay()` 只返回 `stability` 和 `difficulty`，没有到期时间、状态和计数，更新日志说明它用于保留现有的到期时间和计数；`reschedule()` 返回完整卡片，会重新排期。探针用一串 5 次评分（含一次 again）对比过，除随机的 `cardId` 外，`reschedule()` 的结果和逐次调用 `review()` 相同。历史为空时两个方法都会抛错，所以没有日志的卡不要传进去。
-- **用 `reschedule()`（2026-12-13 定）。** 决定性的理由：1.3 新加的四列（`state`、`learning_step`、`scheduled_days`、`last_review_at`）`replay()` 不返回，用它就得自己推算这四个值。另外旧的到期时间是固定阶梯算出来的，本来就该重排。代价是已复习卡片的到期时间会变；线上目前只有 Kai Li 自己两个账号的 16 条复习日志（准备清单 A2）。
-- 脚本不连数据库，输入是一份导出的日志，输出是一份 SQL 文件，所以能用固定输入做单元测试：
-  - 导出：`wrangler d1 execute say-right --json --command "SELECT card_id, final_rating, rated_at FROM review_logs ORDER BY rated_at, review_log_id"`，本地演练加 `--local`，线上加 `--remote`。
-  - 每张卡取 `final_rating`（用户最终确认的评级）和 `rated_at`，按时间顺序交给 `reschedule()`，用返回的完整卡片写回全部调度列；`reps` 和 `lapses` 也以它为准。
-  - 每条 UPDATE 带一个条件：这张卡的日志条数仍等于导出时的条数。导出之后又被复习过的卡不会被旧结果覆盖，脚本的输出里列出被跳过的卡，重新导出再跑一次即可。
-  - 先人工检查 SQL，再用 `wrangler d1 execute --file` 应用。
-- 重放用的是全部日志，所以它可以在 1.3 上线之后的任何时候执行，重复执行结果相同；1.3 上线到重放之间复习过的卡也在范围内。
-- 先在本地 D1 上演练，再动线上。线上那一步由 Kai Li 执行，执行前重新导出（期间可能有新的试用者）。
-- 从没复习过的卡（没有日志）不传给重放，迁移给的默认值就是新卡状态。`reps > 0` 却没有日志的卡按现有代码不应出现；出现时按新卡处理，并在输出里列出。
+- 待 Kai Li 执行前核对：准备清单 A2 查到外部试用者有 1 张卡，这条语句会一并删掉它。
 
 ### 接口和前端
 
@@ -427,14 +414,13 @@ previewDueAt(state: SchedulingState, now: number): Record<Rating, number>
 - 两张历史不同的卡，给同样的评分，下次间隔不同。这一条直接证明「不是固定间隔」。
 - 对已进入复习阶段的卡：easy 的间隔 ≥ good ≥ hard；again 让 `lapses` 加一。
 - 状态存进数据库再读出来，和存之前相等。
-- 重放：同一串日志重放两次结果相同；重放的结果等于当初逐次评分的结果。
 - 现有测试里按旧阶梯写的断言（`review-dashboard-api.test.ts`）要改成新行为。这属于需求变更而非弱化断言，改之前在会话里列出要改的每一条。
 
 ### 验收
 
 - `scheduleNextFsrsState` 已删除，代码里搜不到固定的 3 天 / 7 天。
 - 三条门禁命令通过，`wrangler deploy --dry-run` 通过，CI 升到 Node 24 后通过。
-- 重放脚本在本地 D1 上的演练输出附在会话里。
+- 清空旧数据的 SQL 在本地 D1 上的演练输出附在会话里。
 
 ---
 
