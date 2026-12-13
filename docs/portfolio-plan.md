@@ -22,7 +22,7 @@
 | 0 | 清理旧目录、重写 AGENTS.md、主页稿入库 | - | - | 已完成（2026-12-13） |
 | 0.1 | 修好本机门禁；CI 的 Node 和 pnpm 版本对齐到本机 | 两侧的门禁命令、`pnpm dev`、`wrangler deploy --dry-run` 在本机都能跑完；CI 配置改为 Node 24、pnpm 11 | 待确认第 5 条 | 进行中（2026-12-13）。两侧门禁、`deploy --dry-run`、从零按锁文件安装都通过；CI 配置已改，推送到 `main` 后才会真正运行。剩一项：两侧 `pnpm dev` 能启动，还没有请求过 |
 | **P1** | **换成真正的 FSRS** | | | |
-| 1.1 | 探针：`ts-fsrs` 能否在 Workers 上打包并运行 | 最小测试通过；在 `wrangler dev` 下真实调用一次调度并拿到结果；`wrangler deploy --dry-run` 通过；写明用 6.x 还是退到 5.2.3，以及 `Reschedule.replay()` 的实际签名 | 0.1 | 进行中（2026-12-13）。用 6.0.1；最小测试和打包通过，签名见 P1「旧数据怎么办」。剩一项：在 `wrangler dev` 下真实请求一次 |
+| 1.1 | 探针：`ts-fsrs` 能否在 Workers 上打包并运行 | 最小测试通过；在 `wrangler dev` 下真实调用一次调度并拿到结果；`wrangler deploy --dry-run` 通过；写明用 6.x 还是退到 5.2.3，以及 `Reschedule.replay()` 的实际签名 | 0.1 | 进行中（2026-12-13）。暂定 6.0.1，待运行时验证；最小测试和打包通过，签名见 P1「旧数据怎么办」。剩一项：在 `wrangler dev` 下真实请求一次 |
 | 1.2 | `domain/scheduling.ts` 三个纯函数和测试，不碰数据库和接口 | P1「测试」里除数据库往返以外的各条通过 | 1.1 | 未开始 |
 | 1.3 | 数据库迁移；评分接口和新卡创建改用新调度；修改旧断言；流水线在部署前执行线上迁移（见「线上数据库迁移」） | `scheduleNextFsrsState` 已删除；状态存取往返测试通过 | 1.2、准备清单 A2 | 未开始 |
 | 1.4 | 重放脚本，在本地 D1 上演练 | 演练输出附在会话里；线上应用由 Kai Li 执行 | 1.3 | 未开始 |
@@ -215,6 +215,7 @@ MCP 部分，三个问题各要一个结论：
 - FSRS-6 的卡片字段：`cardId, stability, difficulty, dueAt, lastReviewAt, reps, learningStep, scheduledDays, lapses, state, scheduleStatus`。时间是 `Date`。
 - `DefaultScheduler()` 返回 Promise；`defineScheduler(...).create(...)` 是同步的。`domain/scheduling.ts` 的三个函数是同步的，所以要么在模块顶层 `await DefaultScheduler({ version: 'FSRS-6', ... })`（探针用这种写法，打包通过），要么用 `defineScheduler` 自己组装各项策略。
 - 6.0.1 会给没传 `cardId` 的新卡随机生成一个，比较两张卡是否相等时要传入固定的 `cardId` 或排除这个字段。
+- 卡片的 `state` 是数字 0 ~ 3（新卡、学习、复习、重学），不是下面 `SchedulingState` 里的字符串，`domain/scheduling.ts` 内部要做一次转换。
 - 按本节的参数，新卡四种评分的下次时间实测是 1 分钟、5.5 分钟、10 分钟、8 天。
 
 **算法版本显式写死为 FSRS-6**，不依赖默认值。理由：FSRS-7 的卡片多一个 `stabilityFast` 字段，并使用另一套参数，它的完整字段表这次没有核实到。先用字段已确认的版本，以后升级是一次有意识的迁移。
@@ -281,7 +282,7 @@ previewDueAt(state: SchedulingState, now: number): Record<Rating, number>
   // history 的每一项是 { rating, reviewTime }
   ```
 
-  **`replay()` 不够用**：它只返回 `stability` 和 `difficulty`，没有到期时间、状态和计数。需要完整卡片时用同一个类的 `reschedule()`。探针用一串 5 次评分（含一次 again）对比过，除随机的 `cardId` 外，`reschedule()` 的结果和逐次调用 `review()` 相同。历史为空时两个方法都会抛错，所以 `reps = 0` 的卡不要传进去。
+  两个方法的区别：`replay()` 只返回 `stability` 和 `difficulty`，没有到期时间、状态和计数，更新日志说明它用于保留现有的到期时间和计数；`reschedule()` 返回完整卡片，会重新排期。用哪个在修订 P1 时定。探针用一串 5 次评分（含一次 again）对比过，除随机的 `cardId` 外，`reschedule()` 的结果和逐次调用 `review()` 相同。历史为空时两个方法都会抛错，所以 `reps = 0` 的卡不要传进去。
 - 写一个脚本：读出日志 → 在本地重放 → 生成一份 UPDATE 语句的 SQL 文件。先人工检查 SQL，再用 `wrangler d1 execute --file` 应用。
 - 先在本地 D1 上演练，再动线上。线上那一步由 Kai Li 执行。
 - 从没复习过的卡（`reps = 0`）直接按新卡处理。
