@@ -1,51 +1,58 @@
-# 项目级 AGENTS 增补规则
+# Say Right
 
-本文件是项目级增补规则，与系统/上级规则共同生效，不替代更高优先级指令。
+把想说的中文变成自然的英文，存成卡片，按间隔复习（目前的调度还不是真正的 FSRS，见改造计划 P1）。React 19 + Vite 前端，Hono + Cloudflare Workers + D1 后端，pnpm。线上地址 say-right.kaili.dev。
 
-## 单一事实来源（请优先参考）
+这是 Kai Li 的求职作品。读者是海外招聘方和技术面试官：他们会试用线上版本，也会点开代码看。
 
-- 任务模板、字段定义、执行流程：`tasks/任务拆分说明-final.md`
-- 任务验收清单与审阅包模板：`tasks/REVIEW-CHECKLIST.md`
+`CLAUDE.md` 是指向本文件的符号链接，只改本文件。
 
-## 后端任务必读
+## 先读
 
-- `backend/`（FastAPI 历史目录）相关 task 才需要阅读：`docs/FastAPI项目固定流程.md`。
-- 当前主线（`backend-hono/` + `frontend/`）的 task 结束门禁统一为：
-  - `cd backend-hono && pnpm test && pnpm lint && pnpm typecheck`
-  - `cd frontend && pnpm test && pnpm lint && pnpm typecheck`
-  - 仅在任务显式要求 E2E 时追加：`cd frontend && pnpm test:e2e`
+- `docs/portfolio-plan.md`：当前在做什么。**开头的「进度」表是下一步的依据**，每项任务的设计和验收标准都在里面；做完一项就更新进度表。
+- `docs/design/design.md`：界面设计规范，写页面前先读。**尚未放入仓库**；它不在时不要凭旧文档或自己的判断做界面，先问 Kai Li。
+- `docs/design/landing-mock.html`：新主页的 HTML 参照稿。页面迁移完成并截图对照之前不得删除。
+- `docs/contracts/`：接口契约。接口行为变化时按该目录 README 的命名约定新增版本文件。
 
-## 版本策略
+## 目录
 
-- 默认使用各技术栈的最新稳定版（GA），禁止无理由沿用过时主版本（如在无约束下继续使用 React 18）。
-- 若受契约、上游依赖或兼容性约束必须锁定旧版本，需在任务输出中明确说明原因、影响范围与后续升级建议。
-- 新增依赖时，优先选择当前生态主流且维护活跃的稳定版本，避免实验版/预发布版进入主分支。
+- `frontend/`：React 单页应用。`/` 是公开主页，`/app` 是登录后的工作台。
+- `backend-hono/`：后端。`src/app.ts` 目前是 1600 行的单文件，拆分方案见改造计划 P3。
+- `mock-ui/`：旧的暖橙色稿和 README 截图。只因视觉回归测试和 README 还在引用而保留，不要当作设计依据，改版完成后删除。
+- `tasks/`、`docs/` 下除上面列出的以外的文档、`AUTHENTICATION-NOTES.md`、`showcase-say-right.md`：历史记录。里面写着「强制」的流程（任务卡、审阅包、INDEX / HANDOFF / SESSION-MEMORY 同步、任务结束即提交并推送）**都不再生效**。`docs/UI设计规范.md` 是已废弃的暖橙色方案。
 
-## TDD 与测试红线（强制）
+## 命令
 
-- 前后端任务默认采用 TDD：先写测试（Red）-> 最小实现（Green）-> 重构（Refactor）。
-- 每个任务必须声明并执行 `test_commands`，保留可追溯证据（命令、退出码、关键通过行）。
-- LLM 相关测试必须使用可复现的 stub/fixture，禁止依赖真实模型调用。
-- 若前置模块未就绪，必须在 task 中显式声明 `test_data_strategy`，并在 `output_summary` 标注后续替换点。
-- 除“前置模块未就绪且已声明策略”外，任何测试异常都不得通过弱化断言、跳过用例、滥用 mock、删除用例等方式“强行通过”。
-- 出现测试异常时，必须先向用户报告失败现象、根因判断、可选修复方案与影响范围，等待确认后继续。
+```sh
+# 后端（backend-hono/）
+pnpm exec wrangler d1 migrations apply say-right --local   # 开始任何后端工作前先跑，可重复执行
+pnpm dev                                                    # 本地 8787
+pnpm check                                                  # test + lint + typecheck
+pnpm exec wrangler deploy --dry-run                         # 只验证打包，不发布
 
-## 学习型注释与文档策略
+# 前端（frontend/）
+pnpm dev                                                    # 本地 5173
+pnpm test && pnpm lint && pnpm typecheck && pnpm build
+pnpm test:e2e                                               # 仅在任务要求端到端测试时
+```
 
-- 新增/修改文件时，默认补充文件级说明（模块 docstring）与对外类/方法 docstring（WHAT + WHY）。
-- 行内注释遵循“关键逻辑才写”，避免逐行翻译代码。
-- 复杂业务规则、异常映射、兼容性处理必须写中文注释解释原因。
+收尾门禁：改了哪一侧，就跑那一侧的全部命令，并在回复里附上命令和关键输出行。部署由 GitHub Actions 在推送到 `main` 后执行，不要手动发布。
 
-## 任务交付审阅包（强制）
+## 不能破的规则
 
-- 每个 task 完成后，必须提供“可复查审阅包”。
-- 至少包含：契约对照、变更文件清单（带行号）、测试证据、范围核对、已知风险与下一步建议。
-- 若任务失败或中断，也必须提供“失败审阅包”（失败点、原因、建议修复方向）。
+- **宣称必须属实。** README 和主页上的每句功能描述都要有对应的代码和测试。新增或修改这类描述时，指出对应的代码位置；发现对不上的，记进 `docs/portfolio-plan.md` 的 P6 表，不要顺手改文案掩盖。
+- 不读取、搜索或输出 `.dev.vars` 的内容。排查配置只核对变量名；生产变量在 Cloudflare 后台，由 Kai Li 确认。
+- 先写测试，再写实现。测试失败时不得靠放宽断言、跳过用例、增加 mock 或删除用例来通过；先报告现象、判断的原因和可选的修法，等确认。需求变更导致旧断言要改时，先列出要改的每一条。
+- 自动化测试里的模型调用只用固定桩数据，不调用真实模型。唯一例外是 `backend-hono/evals/` 下的评测脚本：它手动执行，不进门禁和 CI。
+- 后端新代码按改造计划 P3 的分层放置（`routes/` → `domain/`、`data/`）；`domain/` 不导入 hono 或 drizzle。不要再往 `app.ts` 里加业务逻辑。
+- 能交给工具检查的规则写成 lint 或测试，不写成文档约定。
+- 依赖用当前稳定版，不引入预发布版。因兼容性必须停在旧版本时，在回复里说明原因。
 
-## Subagent 与 Skill 规则
+## 语言
 
-- 可使用 Subagent 处理可并行且边界清晰的子任务；主上下文必须完成最终复核与 DoD 收口。
-- 未经主上下文复核的 Subagent 结果，不可视为任务完成。
-- 任务或用户显式写出 `$SkillName` 时，必须优先使用对应 Skill。
-- 任务文档存在 `skill_required` 字段时，先读取并执行对应 `SKILL.md`。
-- 若请求的 Skill 不存在或不可读，需明确说明并切换到常规实现流程。
+- 英文：README、代码注释、提交信息、评测报告。现有的中文注释在改到那个文件时一并换成英文，不为此单独发起改动。
+- 中文：本文件、`docs/portfolio-plan.md`、设计文档这类给 Kai Li 和 AI 看的文档，以及产品界面里的中文文案。
+- 注释只写代码本身看不出来的原因和约束，不逐行解释代码在做什么。
+
+## 开发流程
+
+本项目不声明自己的流程。Kai Li 调用 dev-flow 时按 dev-flow；否则用最小的「测试 → 实现 → 门禁」循环。提交和推送只在 Kai Li 明确要求时进行。

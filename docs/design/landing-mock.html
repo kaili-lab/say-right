@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Say Right — 个人双语口语表达本</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --sr-desk: #C3CCC1;
+      --sr-desk-ink: #242E25;
+      --sr-cover: #283A2E;
+      --sr-cover-hover: #1B2820;
+      --sr-paper-left: #F0F3EC;
+      --sr-paper-right: #F5F7F1;
+      --sr-paper-soft: rgba(255, 255, 252, 0.78);
+      --sr-line: rgba(98, 118, 102, 0.24);
+      --sr-border: rgba(40, 58, 46, 0.22);
+      --sr-margin-line: rgba(154, 91, 26, 0.24);
+
+      --sr-ink: #1C261F;
+      --sr-muted: #4E5E53;
+      --sr-accent: #1E5A3E;
+      --sr-proof-red: #9E4229;
+      --sr-ochre: #8C5818;
+      --sr-highlight: rgba(178, 204, 152, 0.44);
+
+      --sr-tab-0: #D4E1D2;
+      --sr-tab-1: #E5E0CC;
+      --sr-tab-2: #D5E0E0;
+      --sr-tab-3: #E8D9D0;
+
+      --sr-font-en-serif: 'Cormorant Garamond', Georgia, serif;
+      --sr-font-zh-hand: 'LXGW WenKai TC', 'Noto Serif SC', serif;
+      --sr-font-ui: 'IBM Plex Sans', 'Noto Sans SC', sans-serif;
+      --sr-font-mono: 'IBM Plex Mono', monospace;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-color: var(--sr-desk);
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(255, 255, 250, 0.28), transparent 52%),
+        repeating-linear-gradient(
+          0deg,
+          rgba(36, 46, 37, 0.016) 0px,
+          rgba(36, 46, 37, 0.016) 1px,
+          transparent 1px,
+          transparent 4px
+        );
+      color: var(--sr-ink);
+      font-family: var(--sr-font-ui);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 20px 44px;
+    }
+
+    button, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    *:focus-visible {
+      outline: 2px solid var(--sr-accent);
+      outline-offset: 2px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1120px;
+    }
+
+    .desk-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding: 0 4px;
+    }
+
+    .desk-domain {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--sr-font-mono);
+      font-size: 12px;
+      color: var(--sr-desk-ink);
+    }
+
+    .desk-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--sr-accent);
+    }
+
+    .desk-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .lang-stamp {
+      display: inline-flex;
+      background: var(--sr-paper-left);
+      border: 1px dashed rgba(40, 58, 46, 0.42);
+      padding: 2px;
+      border-radius: 3px;
+      gap: 2px;
+    }
+
+    .lang-stamp button {
+      border: none;
+      background: transparent;
+      padding: 4px 8px;
+      font-family: var(--sr-font-mono);
+      font-size: 11px;
+      color: var(--sr-muted);
+      border-radius: 2px;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .lang-stamp button[aria-pressed="true"] {
+      background: var(--sr-cover);
+      color: var(--sr-paper-right);
+    }
+
+    .desk-login {
+      border: none;
+      background: transparent;
+      font-size: 13px;
+      color: var(--sr-desk-ink);
+      padding: 4px 6px;
+      text-decoration: underline;
+      text-decoration-color: rgba(36, 46, 37, 0.38);
+      text-underline-offset: 4px;
+      transition: text-decoration-color 140ms ease;
+    }
+
+    .desk-login:hover {
+      text-decoration-color: var(--sr-desk-ink);
+    }
+
+    /* Mobile tabs (hidden on desktop) */
+    .mob-tabs {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .mob-tab {
+      border: 1px solid var(--sr-border);
+      border-radius: 4px;
+      padding: 5px 10px;
+      font-size: 12px;
+      color: var(--sr-ink);
+    }
+
+    .mob-tab[aria-selected="true"] {
+      border-color: var(--sr-accent);
+      font-weight: 600;
+    }
+
+    .notebook-shell {
+      position: relative;
+      padding-right: 36px;
+    }
+
+    .edge-tabs {
+      position: absolute;
+      top: 40px;
+      right: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 1;
+    }
+
+    .edge-tab {
+      width: 44px;
+      padding: 12px 6px;
+      border: 1px solid rgba(40, 58, 46, 0.2);
+      border-left: none;
+      border-radius: 0 5px 5px 0;
+      font-size: 12px;
+      font-weight: 500;
+      writing-mode: vertical-rl;
+      letter-spacing: 0.08em;
+      color: var(--sr-ink);
+      transform: translateX(-6px);
+      transition: transform 150ms ease;
+    }
+
+    .edge-tab[data-idx="0"], .mob-tab[data-idx="0"] { background: var(--sr-tab-0); }
+    .edge-tab[data-idx="1"], .mob-tab[data-idx="1"] { background: var(--sr-tab-1); }
+    .edge-tab[data-idx="2"], .mob-tab[data-idx="2"] { background: var(--sr-tab-2); }
+    .edge-tab[data-idx="3"], .mob-tab[data-idx="3"] { background: var(--sr-tab-3); }
+
+    .edge-tab:hover { transform: translateX(-2px); }
+    .edge-tab[aria-selected="true"] {
+      transform: translateX(0);
+      font-weight: 600;
+      z-index: 3;
+    }
+
+    .book-board {
+      position: relative;
+      z-index: 2;
+      background: var(--sr-cover);
+      padding: 8px;
+      border-radius: 10px;
+      box-shadow: 0 2px 0 var(--sr-cover-hover), 0 20px 44px rgba(24, 34, 26, 0.22);
+    }
+
+    .bookmark-ribbon {
+      position: absolute;
+      top: -6px;
+      left: 50px;
+      width: 24px;
+      height: 52px;
+      background: var(--sr-proof-red);
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .book-spread {
+      display: grid;
+      grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+      background: var(--sr-paper-right);
+    }
+
+    .book-spread::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 44%;
+      width: 28px;
+      transform: translateX(-50%);
+      background: linear-gradient(
+        to right,
+        rgba(24, 34, 26, 0),
+        rgba(24, 34, 26, 0.08) 44%,
+        rgba(24, 34, 26, 0.16) 50%,
+        rgba(24, 34, 26, 0.06) 58%,
+        rgba(24, 34, 26, 0)
+      );
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* Left Flyleaf */
+    .page-left {
+      background: var(--sr-paper-left);
+      padding: 56px 42px 34px 44px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 28px;
+    }
+
+    .bookplate {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 2px;
+      border: 1px solid var(--sr-border);
+      padding: 10px 14px;
+      width: fit-content;
+      background: var(--sr-paper-soft);
+    }
+
+    .bookplate-title {
+      font-family: var(--sr-font-en-serif);
+      font-size: 26px;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .bookplate-sub {
+      font-family: var(--sr-font-mono);
+      font-size: 10.5px;
+      color: var(--sr-muted);
+    }
+
+    .author-letter {
+      margin-top: 26px;
+      font-family: var(--sr-font-zh-hand);
+      font-size: 16.5px;
+      line-height: 1.92;
+      max-width: 36ch;
+    }
+
+    .author-letter p { margin: 0 0 14px; }
+    .author-letter p:last-child { margin-bottom: 0; }
+
+    .hl {
+      background: linear-gradient(transparent 64%, var(--sr-highlight) 64%);
+      padding: 0 2px;
+    }
+
+    .left-actions {
+      margin-top: 26px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .btn-primary {
+      border: 1px solid var(--sr-cover);
+      background: var(--sr-cover);
+      color: var(--sr-paper-right);
+      padding: 10px 20px;
+      border-radius: 4px;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 140ms ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--sr-cover-hover);
+    }
+
+    .link-secondary {
+      border: none;
+      background: transparent;
+      color: var(--sr-accent);
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 6px 2px;
+      border-bottom: 1px solid rgba(30, 90, 62, 0.42);
+      transition: border-color 140ms ease;
+    }
+
+    .link-secondary:hover {
+      border-bottom-color: var(--sr-accent);
+    }
+
+    .colophon {
+      padding-top: 16px;
+      border-top: 1px solid var(--sr-line);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--sr-font-mono);
+      font-size: 11px;
+      color: var(--sr-muted);
+    }
+
+    /* Right Ruled Page */
+    .page-right {
+      background-color: var(--sr-paper-right);
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 31px,
+        var(--sr-line) 31px,
+        var(--sr-line) 32px
+      );
+      padding: 30px 36px 30px 44px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      min-height: 556px;
+    }
+
+    .page-right::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 26px;
+      width: 1px;
+      background: var(--sr-margin-line);
+      pointer-events: none;
+    }
+
+    .page-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--sr-font-mono);
+      font-size: 11.5px;
+      color: var(--sr-muted);
+    }
+
+    .turn-btn {
+      border: 1px solid var(--sr-border);
+      background: var(--sr-paper-soft);
+      padding: 3px 9px;
+      border-radius: 4px;
+      font-size: 11.5px;
+    }
+
+    .field-tag {
+      font-family: var(--sr-font-mono);
+      font-size: 11px;
+      color: var(--sr-muted);
+      margin-bottom: 4px;
+    }
+
+    .zh-input {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px dashed var(--sr-border);
+      resize: none;
+      padding: 4px 0 6px;
+      font-family: var(--sr-font-zh-hand);
+      font-size: 19px;
+      line-height: 32px;
+      color: var(--sr-ink);
+      outline: none;
+    }
+
+    .zh-input:focus {
+      border-bottom-color: var(--sr-accent);
+    }
+
+    .draft-bar {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .voice-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--sr-border);
+      background: var(--sr-paper-soft);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+
+    .voice-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--sr-proof-red);
+    }
+
+    .cal-btn {
+      border: 1px solid var(--sr-accent);
+      background: transparent;
+      color: var(--sr-accent);
+      padding: 4px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+
+    .cal-btn:hover {
+      background: var(--sr-accent);
+      color: var(--sr-paper-right);
+    }
+
+    .literal-row {
+      margin-top: 12px;
+      font-family: var(--sr-font-en-serif);
+      font-size: 16px;
+      font-style: italic;
+      color: var(--sr-muted);
+    }
+
+    .strike {
+      text-decoration: line-through;
+      text-decoration-color: var(--sr-proof-red);
+      text-decoration-thickness: 1.5px;
+    }
+
+    .lit-note {
+      font-family: var(--sr-font-zh-hand);
+      font-style: normal;
+      font-size: 12.5px;
+      color: var(--sr-proof-red);
+      margin-left: 8px;
+    }
+
+    .en-box {
+      margin-top: 14px;
+      position: relative;
+    }
+
+    .en-text {
+      margin: 0;
+      font-family: var(--sr-font-en-serif);
+      font-size: clamp(24px, 2.7vw, 31px);
+      line-height: 1.28;
+      font-weight: 600;
+      color: var(--sr-accent);
+    }
+
+    .margin-note {
+      margin: 10px 0 0;
+      font-family: var(--sr-font-zh-hand);
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: var(--sr-muted);
+    }
+
+    .rubber-stamp {
+      position: absolute;
+      right: 4px;
+      top: -10px;
+      border: 2px solid var(--sr-accent);
+      color: var(--sr-accent);
+      padding: 4px 10px;
+      border-radius: 3px;
+      font-family: var(--sr-font-mono);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      transform: rotate(-6deg);
+      opacity: 0;
+      pointer-events: none;
+      background: var(--sr-paper-right);
+      transition: opacity 140ms ease;
+    }
+
+    .rubber-stamp.is-visible { opacity: 0.94; }
+    .rubber-stamp.is-red { border-color: var(--sr-proof-red); color: var(--sr-proof-red); }
+    .rubber-stamp.is-ochre { border-color: var(--sr-ochre); color: var(--sr-ochre); }
+
+    .stamp-pad {
+      padding-top: 14px;
+      border-top: 1px solid var(--sr-line);
+    }
+
+    .stamp-hint {
+      font-size: 12px;
+      color: var(--sr-muted);
+      margin-bottom: 10px;
+    }
+
+    .stamp-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .rate-btn {
+      border: 1px solid var(--sr-border);
+      background: var(--sr-paper-soft);
+      padding: 8px 10px;
+      border-radius: 4px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .rate-btn:hover { border-color: var(--sr-cover); }
+    .rate-btn.is-active { border-color: var(--sr-accent); background: #E4EFE6; }
+    .rate-btn[data-rate="again"].is-active { border-color: var(--sr-proof-red); background: #F5E6E2; }
+    .rate-btn[data-rate="hard"].is-active { border-color: var(--sr-ochre); background: #F4EDE0; }
+
+    .rate-t { font-size: 12.5px; font-weight: 600; }
+    .rate-s { font-family: var(--sr-font-mono); font-size: 11px; color: var(--sr-muted); font-variant-numeric: tabular-nums; }
+
+    .desk-foot {
+      margin-top: 16px;
+      padding: 0 4px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--sr-font-mono);
+      font-size: 11.5px;
+      color: var(--sr-desk-ink);
+    }
+
+
+    .route-toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--sr-cover);
+      color: var(--sr-paper-right);
+      padding: 8px 16px;
+      border-radius: 4px;
+      font-family: var(--sr-font-mono);
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 160ms ease;
+      z-index: 90;
+    }
+    .route-toast.is-shown { opacity: 1; }
+
+    @media (max-width: 860px) {
+      .notebook-shell { padding-right: 0; }
+      .edge-tabs { display: none; }
+      .mob-tabs { display: flex; }
+      .book-spread { grid-template-columns: 1fr; }
+      .book-spread::after { display: none; }
+      .page-left { padding: 48px 22px 26px; border-bottom: 1px solid var(--sr-line); }
+      .page-right { padding: 24px 18px 24px 26px; min-height: auto; }
+      .page-right::before { left: 12px; }
+    }
+
+    @media (max-width: 480px) {
+      .stamp-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="desk-top">
+      <div class="desk-domain">
+        <span class="desk-dot" aria-hidden="true"></span>
+        <span>say-right.kaili.dev</span>
+      </div>
+      <div class="desk-actions">
+        <div class="lang-stamp" role="group" aria-label="语言切换">
+          <button type="button" class="lang-btn" data-lang="zh" aria-pressed="true">中</button>
+          <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+        <button type="button" class="desk-login" data-route="/auth/login" data-i18n="topLogin">已有账号，登录</button>
+      </div>
+    </header>
+
+    <div class="mob-tabs" role="tablist" aria-label="笔记页签">
+      <button type="button" class="mob-tab" role="tab" data-idx="0" aria-selected="true" data-i18n="tab0">开会</button>
+      <button type="button" class="mob-tab" role="tab" data-idx="1" aria-selected="false" data-i18n="tab1">评审</button>
+      <button type="button" class="mob-tab" role="tab" data-idx="2" aria-selected="false" data-i18n="tab2">闲聊</button>
+      <button type="button" class="mob-tab" role="tab" data-idx="3" aria-selected="false" data-i18n="tab3">迟回</button>
+    </div>
+
+    <main class="notebook-shell">
+      <div class="edge-tabs" role="tablist" aria-label="笔记页签">
+        <button type="button" class="edge-tab" role="tab" data-idx="0" aria-selected="true" data-i18n="tab0">开会</button>
+        <button type="button" class="edge-tab" role="tab" data-idx="1" aria-selected="false" data-i18n="tab1">评审</button>
+        <button type="button" class="edge-tab" role="tab" data-idx="2" aria-selected="false" data-i18n="tab2">闲聊</button>
+        <button type="button" class="edge-tab" role="tab" data-idx="3" aria-selected="false" data-i18n="tab3">迟回</button>
+      </div>
+
+      <div class="book-board">
+        <div class="bookmark-ribbon" aria-hidden="true"></div>
+        <div class="book-spread">
+          <section class="page-left">
+            <div>
+              <div class="bookplate">
+                <span class="bookplate-title">Say Right</span>
+                <span class="bookplate-sub">PERSONAL PHRASEBOOK · FSRS</span>
+              </div>
+              <div class="author-letter">
+                <p data-i18n="p1">每次开会或聊天，脑子里明明有一句很顺的中文，一开口就变成生硬直译。</p>
+                <p data-i18n="p2">后来我做了这个小本子：把当时卡壳的话随手记下来，换成母语者真会说的话，隔几天翻出来再练一遍。</p>
+                <p><span class="hl" data-i18n="p3">不背别人的词表，只存你自己真正想说的话。</span></p>
+              </div>
+              <div class="left-actions">
+                <button type="button" class="btn-primary" data-route="/auth/register" data-i18n="cta">翻开我的本子</button>
+                <button type="button" class="link-secondary" data-route="/auth/login" data-i18n="login">直接登录</button>
+              </div>
+            </div>
+            <div class="colophon">
+              <span data-i18n="colophon">支持语音转写 · 手动改写 · 间隔复习</span>
+              <span>No. 01</span>
+            </div>
+          </section>
+
+          <section class="page-right">
+            <div>
+              <div class="page-head">
+                <span id="page-meta">P.01 / WORK SYNC</span>
+                <div>
+                  <button type="button" class="turn-btn" id="btn-prev" aria-label="上一页">←</button>
+                  <button type="button" class="turn-btn" id="btn-next" aria-label="下一页">→</button>
+                </div>
+              </div>
+
+              <div style="margin-top: 16px;">
+                <div class="field-tag" data-i18n="zhLabel">当下想说的中文（可直接改写试试）</div>
+                <textarea id="zh-input" class="zh-input" rows="2" aria-label="输入中文"></textarea>
+                <div class="draft-bar">
+                  <button type="button" class="voice-btn" id="btn-voice">
+                    <span class="voice-dot" aria-hidden="true"></span>
+                    <span id="voice-txt" data-i18n="voiceSim">模拟口述一句</span>
+                  </button>
+                  <button type="button" class="cal-btn" id="btn-cal" data-i18n="calBtn">换个地道说法</button>
+                </div>
+              </div>
+
+              <div class="literal-row" id="lit-row">
+                <span class="strike" id="lit-txt"></span>
+                <span class="lit-note" id="lit-note"></span>
+              </div>
+
+              <div class="en-box">
+                <div class="rubber-stamp" id="stamp" aria-live="polite"></div>
+                <p class="en-text" id="en-txt"></p>
+                <p class="margin-note" id="note-txt"></p>
+              </div>
+            </div>
+
+            <div class="stamp-pad">
+              <div class="stamp-hint" data-i18n="stampHint">练完盖个 FSRS 复习章，决定几天后再翻到这一页</div>
+              <div class="stamp-grid">
+                <button type="button" class="rate-btn" data-rate="again"><span class="rate-t" data-i18n="rAgain">卡壳了</span><span class="rate-s" data-i18n="tAgain">10 分钟后</span></button>
+                <button type="button" class="rate-btn" data-rate="hard"><span class="rate-t" data-i18n="rHard">想了会儿</span><span class="rate-s" data-i18n="tHard">1 天后</span></button>
+                <button type="button" class="rate-btn" data-rate="good"><span class="rate-t" data-i18n="rGood">说顺了</span><span class="rate-s" data-i18n="tGood">4 天后</span></button>
+                <button type="button" class="rate-btn" data-rate="easy"><span class="rate-t" data-i18n="rEasy">脱口而出</span><span class="rate-s" data-i18n="tEasy">12 天后</span></button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="desk-foot">
+      <span data-i18n="footL">Made by Kai Li · 一个自己每天在用的英文表达小本子</span>
+      <span data-i18n="footR">免费开放 · 你的卡片只属于你</span>
+    </footer>
+  </div>
+
+  <div class="route-toast" id="route-toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const ENTRIES = [
+        {
+          code: 'P.01 / WORK SYNC',
+          zh: '我们明天先对齐一下目标，再把执行节奏定下来。',
+          lit: "Let's align goals first tomorrow, then decide the rhythm.",
+          litNoteZh: '← 直译太硬', litNoteEn: '← too literal',
+          en: "Let's get on the same page tomorrow before locking in the timeline.",
+          noteZh: '口语里很少说 align goals；get on the same page + lock in the timeline 听起来自然得多。',
+          noteEn: 'Native speakers rarely say "align goals" out loud; "get on the same page" flows naturally.'
+        },
+        {
+          code: 'P.02 / CODE REVIEW',
+          zh: '这个方案我还有点保留意见，但我们可以先小范围试一下。',
+          lit: 'I have reserved opinions on this plan, let us try in a small range.',
+          litNoteZh: '← 中式表达', litNoteEn: '← stiff phrasing',
+          en: "I'm still on the fence about this approach, though I'm open to piloting it on a small scale.",
+          noteZh: 'on the fence 礼貌地表达「还在观望」，pilot 精准对应「先小范围试跑」。',
+          noteEn: '"On the fence" keeps pushback friendly; "pilot it" fits small-scale trials.'
+        },
+        {
+          code: 'P.03 / DAILY CHAT',
+          zh: '这事我晚点再同步你，先不耽误你手头的事了。',
+          lit: "I will sync you later, don't delay the things in your hand.",
+          litNoteZh: '← 逐词翻译', litNoteEn: '← word-for-word',
+          en: "I'll loop you in later — don't want to hold you up right now.",
+          noteZh: 'loop you in 对应「同步你」，hold you up 是非常地道的「耽误你时间」。',
+          noteEn: '"Loop you in" and "hold you up" are everyday staples in casual work chats.'
+        },
+        {
+          code: 'P.04 / LATE REPLY',
+          zh: '不好意思回晚了，这几天一直在赶一个上线节点。',
+          lit: 'Sorry for replying late, I was catching a launch node these days.',
+          litNoteZh: '← 直译卡顿', litNoteEn: '← awkward literal',
+          en: "Sorry for the slow reply — I've been heads-down on a release all week.",
+          noteZh: 'heads-down on a release 既说明在忙上线，语气又轻松不生硬。',
+          noteEn: '"Heads-down on a release" sounds natural and avoids sounding overly formal.'
+        }
+      ];
+
+      const I18N = {
+        zh: {
+          topLogin: '已有账号，登录', login: '直接登录', cta: '翻开我的本子',
+          tab0: '开会', tab1: '评审', tab2: '闲聊', tab3: '迟回',
+          p1: '每次开会或聊天，脑子里明明有一句很顺的中文，一开口就变成生硬直译。',
+          p2: '后来我做了这个小本子：把当时卡壳的话随手记下来，换成母语者真会说的话，隔几天翻出来再练一遍。',
+          p3: '不背别人的词表，只存你自己真正想说的话。',
+          colophon: '支持语音转写 · 手动改写 · 间隔复习',
+          zhLabel: '当下想说的中文（可直接改写试试）',
+          voiceSim: '模拟口述一句', voiceBusy: '正在转写口述...', calBtn: '换个地道说法',
+          stampHint: '练完盖个 FSRS 复习章，决定几天后再翻到这一页',
+          rAgain: '卡壳了', tAgain: '10 分钟后', rHard: '想了会儿', tHard: '1 天后',
+          rGood: '说顺了', tGood: '4 天后', rEasy: '脱口而出', tEasy: '12 天后',
+          footL: 'Made by Kai Li · 一个自己每天在用的英文表达小本子',
+          footR: '免费开放 · 你的卡片只属于你',
+          customEn: '登录后即可对你的句子实时生成地道英文，并保存为可复习卡片。',
+          customNote: '静态参考页不连后端；接入项目后直接走真实生成接口。'
+        },
+        en: {
+          topLogin: 'Log in', login: 'Sign in', cta: 'Open my notebook',
+          tab0: 'Sync', tab1: 'Review', tab2: 'Chat', tab3: 'Reply',
+          p1: 'Every time I joined a meeting, I had a clear thought in Chinese — and it came out as stiff translation in English.',
+          p2: 'So I built this little notebook: jot down the exact line I stumbled on, turn it into natural English, and revisit it a few days later.',
+          p3: 'No generic word lists. Just the things you actually want to say.',
+          colophon: 'Voice capture · Manual edits · FSRS review',
+          zhLabel: 'What you want to say (try editing this line)',
+          voiceSim: 'Try a spoken line', voiceBusy: 'Transcribing...', calBtn: 'Recalibrate',
+          stampHint: 'Stamp this page with FSRS to choose when it comes back',
+          rAgain: 'Again', tAgain: 'in 10 min', rHard: 'Hard', tHard: 'in 1 day',
+          rGood: 'Good', tGood: 'in 4 days', rEasy: 'Easy', tEasy: 'in 12 days',
+          footL: 'Made by Kai Li · A personal notebook for spoken English',
+          footR: 'Free to use · Your cards stay yours',
+          customEn: 'Sign in to calibrate your own Chinese line live with AI and save it to a deck.',
+          customNote: 'Static reference page; wire this action to the live generate API in React.'
+        }
+      };
+
+      const RATE_INT = { again: '+10M', hard: '+1D', good: '+4D', easy: '+12D' };
+      const state = { lang: 'zh', idx: 0, custom: false, stamps: { 0: null, 1: null, 2: null, 3: null }, timer: null };
+
+      function render() {
+        const d = I18N[state.lang];
+        const e = ENTRIES[state.idx];
+        document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+        document.querySelectorAll('[data-i18n]').forEach(function (el) {
+          const k = el.getAttribute('data-i18n');
+          if (d[k]) el.textContent = d[k];
+        });
+        document.querySelectorAll('.lang-btn').forEach(function (b) {
+          b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === state.lang));
+        });
+        document.getElementById('page-meta').textContent = e.code;
+
+        if (!state.custom) {
+          document.getElementById('zh-input').value = e.zh;
+          document.getElementById('lit-row').style.display = 'block';
+          document.getElementById('lit-txt').textContent = e.lit;
+          document.getElementById('lit-note').textContent = state.lang === 'zh' ? e.litNoteZh : e.litNoteEn;
+          document.getElementById('en-txt').textContent = e.en;
+          document.getElementById('note-txt').textContent = state.lang === 'zh' ? e.noteZh : e.noteEn;
+        } else {
+          document.getElementById('lit-row').style.display = 'none';
+          document.getElementById('en-txt').textContent = d.customEn;
+          document.getElementById('note-txt').textContent = d.customNote;
+        }
+
+        document.querySelectorAll('.edge-tab, .mob-tab').forEach(function (t) {
+          t.setAttribute('aria-selected', String(Number(t.getAttribute('data-idx')) === state.idx));
+        });
+
+        const rate = state.stamps[state.idx];
+        const stamp = document.getElementById('stamp');
+        document.querySelectorAll('.rate-btn').forEach(function (b) {
+          b.classList.toggle('is-active', b.getAttribute('data-rate') === rate);
+        });
+        if (rate) {
+          stamp.textContent = 'FSRS · ' + rate.toUpperCase() + ' ' + RATE_INT[rate];
+          stamp.classList.add('is-visible');
+          stamp.classList.toggle('is-red', rate === 'again');
+          stamp.classList.toggle('is-ochre', rate === 'hard');
+        } else {
+          stamp.classList.remove('is-visible');
+        }
+      }
+
+      function setPage(i) {
+        state.idx = (i + ENTRIES.length) % ENTRIES.length;
+        state.custom = false;
+        render();
+      }
+
+      let toastTimer = null;
+      document.querySelectorAll('[data-route]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          const toast = document.getElementById('route-toast');
+          toast.textContent = 'Target route: ' + el.getAttribute('data-route');
+          toast.classList.add('is-shown');
+          if (toastTimer) window.clearTimeout(toastTimer);
+          toastTimer = window.setTimeout(function () {
+            toast.classList.remove('is-shown');
+          }, 1800);
+        });
+      });
+
+      document.querySelectorAll('.lang-btn').forEach(function (b) {
+        b.addEventListener('click', function () { state.lang = b.getAttribute('data-lang'); render(); });
+      });
+      document.querySelectorAll('.edge-tab, .mob-tab').forEach(function (t) {
+        t.addEventListener('click', function () { setPage(Number(t.getAttribute('data-idx'))); });
+      });
+      document.getElementById('btn-prev').addEventListener('click', function () { setPage(state.idx - 1); });
+      document.getElementById('btn-next').addEventListener('click', function () { setPage(state.idx + 1); });
+      document.getElementById('btn-cal').addEventListener('click', function () {
+        const v = document.getElementById('zh-input').value.trim();
+        const found = ENTRIES.findIndex(function (x) { return x.zh === v; });
+        if (found !== -1) { state.idx = found; state.custom = false; }
+        else if (v.length > 0) { state.custom = true; }
+        else { state.custom = false; }
+        render();
+      });
+      document.getElementById('btn-voice').addEventListener('click', function () {
+        const txt = document.getElementById('voice-txt');
+        if (state.timer) window.clearTimeout(state.timer);
+        txt.textContent = I18N[state.lang].voiceBusy;
+        state.timer = window.setTimeout(function () {
+          setPage(state.idx + 1);
+          txt.textContent = I18N[state.lang].voiceSim;
+        }, 420);
+      });
+      document.querySelectorAll('.rate-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.stamps[state.idx] = b.getAttribute('data-rate');
+          render();
+        });
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
