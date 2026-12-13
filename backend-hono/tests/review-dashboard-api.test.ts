@@ -10,6 +10,7 @@ import { migrate } from 'drizzle-orm/libsql/migrator';
 import * as schema from '../src/db/schema';
 import { createBetterAuth } from '../src/auth';
 import { createApp } from '../src/app';
+import { newCardState, rate, type Rating, type SchedulingState } from '../src/domain/scheduling';
 
 const ORIGIN = 'http://localhost:5173';
 const BASE_URL = 'http://local.test';
@@ -546,6 +547,88 @@ describe('HONO-007 Review/Dashboard API parity', () => {
         method: 'GET'
       });
       expect(summaryMissingResponse.status).toBe(404);
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it('rating persists the full FSRS state, so the next rating continues from what was stored', async () => {
+    const fixture = await createFixture();
+    try {
+      const cookie = await fixture.signUpAndGetCookie(`review-state-${randomUUID()}@example.com`);
+      const deckId = await fixture.createDeck(cookie, 'Travel');
+      const userId = await fixture.findDeckOwner(deckId);
+
+      const saveResponse = await fixture.requestWithCookie('/records/save', cookie, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          source_text: '谢谢',
+          generated_text: 'Thank you',
+          deck_id: deckId,
+          source_lang: 'zh',
+          target_lang: 'en'
+        })
+      });
+      expect(saveResponse.status).toBe(201);
+      const cardId = String((await saveResponse.json()).card_id);
+
+      async function readStoredState(): Promise<SchedulingState> {
+        const [card] = await fixture.db
+          .select({
+            dueAt: schema.cards.dueAt,
+            stability: schema.cards.stability,
+            difficulty: schema.cards.difficulty,
+            state: schema.cards.state,
+            learningStep: schema.cards.learningStep,
+            scheduledDays: schema.cards.scheduledDays,
+            lastReviewAt: schema.cards.lastReviewAt,
+            reps: schema.cards.reps,
+            lapses: schema.cards.lapses
+          })
+          .from(schema.cards)
+          .where(eq(schema.cards.cardId, cardId));
+        if (!card) {
+          throw new Error('card not found');
+        }
+        return card;
+      }
+
+      let expected = await readStoredState();
+      expect(expected).toEqual(newCardState(expected.dueAt));
+
+      const steps: Array<[Rating, SchedulingState['state']]> = [
+        ['good', 'learning'],
+        ['easy', 'review'],
+        ['again', 'relearning']
+      ];
+      for (const [rating, expectedState] of steps) {
+        const sessionId = await fixture.createReviewSession(userId, deckId, [cardId]);
+        const rateResponse = await fixture.requestWithCookie(`/review/session/${sessionId}/rate`, cookie, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ card_id: cardId, rating_source: 'manual', rating_value: rating })
+        });
+        expect(rateResponse.status).toBe(200);
+
+        const [log] = await fixture.db
+          .select()
+          .from(schema.reviewLogs)
+          .where(eq(schema.reviewLogs.sessionId, sessionId));
+        if (!log) {
+          throw new Error('review log not found');
+        }
+        expected = rate(expected, rating, log.ratedAt);
+
+        expect(await readStoredState()).toEqual(expected);
+        expect(expected.state).toBe(expectedState);
+        expect(Date.parse((await rateResponse.json()).next_due_at)).toBe(expected.dueAt);
+        expect(JSON.parse(log.fsrsSnapshot)).toMatchObject({
+          algorithm: 'FSRS-6',
+          stability: expected.stability,
+          difficulty: expected.difficulty
+        });
+      }
     } finally {
       await fixture.cleanup();
     }

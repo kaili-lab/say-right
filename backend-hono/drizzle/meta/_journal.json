@@ -15,6 +15,13 @@
       "when": 1772720022907,
       "tag": "0001_windy_mad_thinker",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797157699317,
+      "tag": "0002_fsrs_card_state",
+      "breakpoints": true
     }
   ]
 }

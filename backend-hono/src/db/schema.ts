@@ -1,7 +1,5 @@
 /**
- * D1/SQLite 领域模型 schema。
- * WHAT: 定义 users/decks/cards/review_sessions/review_session_cards/review_logs 六张核心表。
- * WHY: 让后续 Hono API 平移在类型层与迁移层共享同一事实来源。
+ * D1 schema: the single source for both the table types and the generated migrations.
  */
 import { sql } from 'drizzle-orm';
 import {
@@ -38,7 +36,7 @@ export const decks = sqliteTable(
     createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`)
   },
   (table) => ({
-    // 使用复合唯一约束兜底同用户下的同名组，后续可按需要增强为 NOCASE 索引。
+    // Case-sensitive: "Travel" and "travel" are different decks.
     uqDecksUserName: uniqueIndex('uq_decks_user_name').on(table.userId, table.name),
     ckDeckNewCountNonNegative: check('ck_decks_new_count_non_negative', sql`${table.newCount} >= 0`),
     ckDeckLearningCountNonNegative: check(
@@ -68,6 +66,13 @@ export const cards = sqliteTable(
     difficulty: real('difficulty').notNull().default(0),
     reps: integer('reps').notNull().default(0),
     lapses: integer('lapses').notNull().default(0),
+    // No CHECK constraint: adding one makes Drizzle rebuild the table, and that cascades into review_logs.
+    state: text('state', { enum: ['new', 'learning', 'review', 'relearning'] })
+      .notNull()
+      .default('new'),
+    learningStep: integer('learning_step').notNull().default(0),
+    scheduledDays: integer('scheduled_days').notNull().default(0),
+    lastReviewAt: integer('last_review_at'),
     createdAt: integer('created_at').notNull().default(sql`(unixepoch() * 1000)`),
     updatedAt: integer('updated_at').notNull().default(sql`(unixepoch() * 1000)`)
   },
@@ -166,8 +171,7 @@ export const reviewLogs = sqliteTable(
 );
 
 /**
- * Better Auth 用户表（与业务 users 表分离）。
- * WHY: 避免在迁移早期强耦合业务用户模型，先保证会话链路稳定。
+ * Better Auth's own users table, kept separate from the domain `users` table.
  */
 export const authUsers = sqliteTable(
   'auth_users',
@@ -177,7 +181,7 @@ export const authUsers = sqliteTable(
     email: text('email').notNull().unique(),
     email_verified: integer('email_verified', { mode: 'boolean' }).notNull().default(false),
     image: text('image'),
-    // Better Auth 运行时会写入 Date 对象；这里使用 timestamp_ms 让 Drizzle 自动做 Date<->毫秒转换。
+    // Better Auth writes Date objects; timestamp_ms lets Drizzle convert them to and from milliseconds.
     created_at: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updated_at: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
   },

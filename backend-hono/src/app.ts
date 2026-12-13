@@ -1,7 +1,5 @@
 /**
- * Hono 应用主入口（不含 Cloudflare 平台绑定）。
- * WHAT: 定义健康检查、跨域骨架、鉴权路由与 Deck/Card/Record 业务路由。
- * WHY: 用同一入口同时服务运行时与测试环境，保证契约与行为一致。
+ * Application entry point, free of Cloudflare-specific exports so that the Worker and the tests run the same app.
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { zValidator } from '@hono/zod-validator';
@@ -13,6 +11,13 @@ import { type DrizzleD1Database, drizzle } from 'drizzle-orm/d1';
 import { z } from 'zod';
 import { createBetterAuth } from './auth';
 import * as schema from './db/schema';
+import {
+  newCardState,
+  rate,
+  SCHEDULING_ALGORITHM,
+  type Rating,
+  type SchedulingState
+} from './domain/scheduling';
 import {
   createLLMAdapter,
   DeterministicLLMAdapter,
@@ -77,15 +82,6 @@ type AppOptions = {
 type Database = DrizzleD1Database<typeof schema>;
 type ValidationSource = 'body' | 'path';
 type RatingSource = 'manual' | 'ai';
-type RatingValue = 'again' | 'hard' | 'good' | 'easy';
-
-type FsrsState = {
-  dueAt: number;
-  stability: number;
-  difficulty: number;
-  reps: number;
-  lapses: number;
-};
 
 const DEFAULT_DECK_NAME = '默认组';
 const RECORD_SAVE_GENERATED_TEXT_MAX_LENGTH = 300;
@@ -233,8 +229,7 @@ const reviewRateSchema = z.object({
 });
 
 /**
- * WHAT: 解析 CORS 白名单变量。
- * WHY: 统一解析规则，避免测试环境与运行环境行为不一致。
+ * Parses the comma-separated CORS allow list.
  */
 export function parseAllowedOrigins(raw?: string): string[] {
   if (!raw || raw.trim().length === 0) {
@@ -278,7 +273,7 @@ function createRuntimeLlm(c: Context<AppEnv>): LLMAdapter {
       error instanceof Error &&
       (error.message.includes('LLM_MODE') || error.message.includes('LLM_API_KEY'))
     ) {
-      // provider 配置缺失或非法时回退到 deterministic，保证核心链路可用。
+      // Fall back to the deterministic adapter when the provider config is missing or invalid.
       return new DeterministicLLMAdapter();
     }
     throw error;
@@ -359,60 +354,12 @@ function buildCardResponse(card: {
   };
 }
 
-function buildFsrsStateResponse(state: FsrsState) {
+function buildFsrsStateResponse(state: SchedulingState) {
   return {
     due_at: toIsoTime(state.dueAt),
     stability: state.stability,
     difficulty: state.difficulty,
     reps: state.reps,
-    lapses: state.lapses
-  };
-}
-
-function roundToFourDecimals(value: number) {
-  return Math.round(value * 10_000) / 10_000;
-}
-
-function scheduleNextFsrsState(
-  state: FsrsState,
-  rating: RatingValue,
-  now: number
-): FsrsState {
-  if (rating === 'again') {
-    return {
-      dueAt: now + 10 * 60 * 1000,
-      stability: Math.max(0.1, roundToFourDecimals(state.stability * 0.7)),
-      difficulty: Math.min(10, roundToFourDecimals(state.difficulty + 0.3)),
-      reps: state.reps + 1,
-      lapses: state.lapses + 1
-    };
-  }
-
-  if (rating === 'hard') {
-    return {
-      dueAt: now + 24 * 60 * 60 * 1000,
-      stability: roundToFourDecimals(state.stability * 1.1 + 0.1),
-      difficulty: Math.min(10, roundToFourDecimals(state.difficulty + 0.1)),
-      reps: state.reps + 1,
-      lapses: state.lapses
-    };
-  }
-
-  if (rating === 'good') {
-    return {
-      dueAt: now + 3 * 24 * 60 * 60 * 1000,
-      stability: roundToFourDecimals(state.stability * 1.6 + 0.2),
-      difficulty: Math.max(1, roundToFourDecimals(state.difficulty - 0.1)),
-      reps: state.reps + 1,
-      lapses: state.lapses
-    };
-  }
-
-  return {
-    dueAt: now + 7 * 24 * 60 * 60 * 1000,
-    stability: roundToFourDecimals(state.stability * 2 + 0.4),
-    difficulty: Math.max(1, roundToFourDecimals(state.difficulty - 0.2)),
-    reps: state.reps + 1,
     lapses: state.lapses
   };
 }
@@ -715,7 +662,7 @@ export function createApp(options: AppOptions = {}) {
     }
 
     const db = resolveDb(c);
-    // 每次业务请求兜底同步一次用户，保证 Better Auth 用户可访问业务表。
+    // Better Auth keeps its own users table; mirror the user so domain foreign keys resolve.
     await ensureDomainUser(db, currentUser);
     c.set('currentUser', currentUser);
     await next();
@@ -1125,13 +1072,7 @@ export function createApp(options: AppOptions = {}) {
           card_id: card.cardId,
           front_text: card.frontText,
           back_text: card.backText,
-          fsrs_state: buildFsrsStateResponse({
-            dueAt: card.dueAt,
-            stability: card.stability,
-            difficulty: card.difficulty,
-            reps: card.reps,
-            lapses: card.lapses
-          })
+          fsrs_state: buildFsrsStateResponse(card)
         }))
       });
     }
@@ -1208,26 +1149,12 @@ export function createApp(options: AppOptions = {}) {
       }
 
       const now = Date.now();
-      const nextState = scheduleNextFsrsState(
-        {
-          dueAt: card.dueAt,
-          stability: card.stability,
-          difficulty: card.difficulty,
-          reps: card.reps,
-          lapses: card.lapses
-        },
-        payload.rating_value,
-        now
-      );
+      const nextState = rate(card, payload.rating_value, now);
 
       await db
         .update(schema.cards)
         .set({
-          dueAt: nextState.dueAt,
-          stability: nextState.stability,
-          difficulty: nextState.difficulty,
-          reps: nextState.reps,
-          lapses: nextState.lapses,
+          ...nextState,
           updatedAt: now
         })
         .where(eq(schema.cards.cardId, card.cardId));
@@ -1238,10 +1165,11 @@ export function createApp(options: AppOptions = {}) {
         cardId: card.cardId,
         sessionId,
         ratingSource: payload.rating_source as RatingSource,
-        finalRating: payload.rating_value as RatingValue,
+        finalRating: payload.rating_value as Rating,
         isNewCard: card.reps === 0,
         ratedAt: now,
         fsrsSnapshot: JSON.stringify({
+          algorithm: SCHEDULING_ALGORITHM,
           due_at: toIsoTime(nextState.dueAt),
           stability: nextState.stability,
           difficulty: nextState.difficulty,
@@ -1285,14 +1213,14 @@ export function createApp(options: AppOptions = {}) {
         )
         .orderBy(schema.reviewLogs.ratedAt, schema.reviewLogs.reviewLogId);
 
-      const distribution: Record<RatingValue, number> = {
+      const distribution: Record<Rating, number> = {
         again: 0,
         hard: 0,
         good: 0,
         easy: 0
       };
       for (const log of logs) {
-        const rating = log.finalRating as RatingValue;
+        const rating = log.finalRating as Rating;
         distribution[rating] += 1;
       }
 
@@ -1352,11 +1280,11 @@ export function createApp(options: AppOptions = {}) {
       .orderBy(desc(schema.reviewLogs.ratedAt), desc(schema.reviewLogs.reviewLogId));
 
     const studyDays = new Set<string>();
-    const latestRatingByCard = new Map<string, RatingValue>();
+    const latestRatingByCard = new Map<string, Rating>();
     for (const log of reviewLogs) {
       studyDays.add(new Date(log.ratedAt).toISOString().slice(0, 10));
       if (!latestRatingByCard.has(log.cardId)) {
-        latestRatingByCard.set(log.cardId, log.finalRating as RatingValue);
+        latestRatingByCard.set(log.cardId, log.finalRating as Rating);
       }
     }
     const masteredCount = [...latestRatingByCard.values()].filter(
@@ -1425,11 +1353,7 @@ export function createApp(options: AppOptions = {}) {
         backText: payload.generated_text,
         sourceLang: payload.source_lang,
         targetLang: payload.target_lang,
-        dueAt: now,
-        stability: 0,
-        difficulty: 0,
-        reps: 0,
-        lapses: 0,
+        ...newCardState(now),
         createdAt: now,
         updatedAt: now
       });

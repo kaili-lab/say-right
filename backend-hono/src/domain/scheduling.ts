@@ -15,10 +15,13 @@ export type SchedulingState = {
   lapses: number;
 };
 
+/** Stored with every review log, so logs written by a later algorithm can be told apart. */
+export const SCHEDULING_ALGORITHM = 'FSRS-6';
+
 // Every option is explicit: the library defaults to FSRS-7, whose cards have a different shape.
 // Fuzz stays off so that the same input always yields the same schedule.
 const scheduler = await DefaultScheduler({
-  version: 'FSRS-6',
+  version: SCHEDULING_ALGORITHM,
   desiredRetention: 0.9,
   enableFuzz: false,
   enableShortTerm: true,

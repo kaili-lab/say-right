@@ -1,6 +1,6 @@
 # Say Right
 
-把想说的中文变成自然的英文，存成卡片，按间隔复习（目前的调度还不是真正的 FSRS，见改造计划 P1）。React 19 + Vite 前端，Hono + Cloudflare Workers + D1 后端，pnpm。线上地址 say-right.kaili.dev。
+把想说的中文变成自然的英文，存成卡片，用 FSRS-6 安排复习。React 19 + Vite 前端，Hono + Cloudflare Workers + D1 后端，pnpm。线上地址 say-right.kaili.dev。
 
 这是 Kai Li 公开的个人项目。读者是来访的工程师：他们会试用线上版本，也会点开代码看。
 

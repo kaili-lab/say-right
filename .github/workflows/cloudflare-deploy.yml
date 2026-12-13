@@ -12,7 +12,8 @@ on:
 
 concurrency:
   group: cloudflare-deploy-${{ github.ref }}
-  cancel-in-progress: true
+  # Queue instead of cancelling: a run stopped halfway could leave the migration applied but the code not deployed.
+  cancel-in-progress: false
 
 jobs:
   preflight:
@@ -94,17 +95,25 @@ jobs:
           CLOUDFLARE_D1_DATABASE_ID: ${{ secrets.CLOUDFLARE_D1_DATABASE_ID }}
         run: |
           set -euo pipefail
-          # WHY: 不依赖仓库中的占位值，确保 CI 总是使用当前环境注入的 D1 数据库 ID。
+          # The repository only holds a placeholder database ID.
           sed -i -E "s|^database_id = \".*\"$|database_id = \"${CLOUDFLARE_D1_DATABASE_ID}\"|" backend-hono/wrangler.toml
+
+      # Runs before the deploy, so the previous code briefly serves the new schema: new columns need a default or NULL.
+      # A failed migration stops the run here and leaves the deployed code unchanged.
+      - name: Apply D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec wrangler d1 migrations apply say-right --remote
+        working-directory: backend-hono
 
       - name: Deploy backend-hono worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          # WHY: 这里直接调用仓库里已安装的 wrangler，避免 wrangler-action 再封装一层 pnpm
-          # 导致工作目录/错误输出不透明，从而出现仅看到 “pnpm exit code 1” 的排障困难问题。
-          # WHY: 生产变量统一在 Cloudflare Dashboard 维护，部署时保留现有 vars，避免把线上配置冲回本地默认值。
+          # Call the installed wrangler directly: wrangler-action hides the real error behind "pnpm exit code 1".
+          # --keep-vars: production variables live in the Cloudflare dashboard and must survive a deploy.
           pnpm exec wrangler deploy --keep-vars
         working-directory: backend-hono
 
@@ -158,6 +167,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME }}
         run: |
-          # WHY: 直接运行 wrangler，避免 action 内部通过 npx 二次封装后只留下 exit code 1，难以定位真实 Pages 部署错误。
+          # Call wrangler directly: the action hides the real Pages error behind its npx wrapper.
           pnpm dlx wrangler@4.71.0 pages deploy frontend/dist --project-name "$CLOUDFLARE_PAGES_PROJECT_NAME"
 
