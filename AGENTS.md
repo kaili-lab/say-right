@@ -9,16 +9,16 @@
 ## 先读
 
 - `docs/portfolio-plan.md`：当前在做什么。**开头的「进度」表是下一步的依据**，每项任务的设计和验收标准都在里面；做完一项就更新进度表。
-- `docs/design/design.md`：界面设计规范，写页面前先读。**尚未放入仓库**；它不在时不要凭旧文档或自己的判断做界面，先问 Kai Li。
+- `docs/design/say_right_moss_design_doc.md`：界面设计规范，写页面前先读。它和本仓库对不上的几处（文件名、组件名、提交方式）写在改造计划的 P7 里，以 P7 为准。
 - `docs/design/landing-mock.html`：新主页的 HTML 参照稿。页面迁移完成并截图对照之前不得删除。
 - `docs/contracts/`：接口契约。接口行为变化时按该目录 README 的命名约定新增版本文件。
 
 ## 目录
 
 - `frontend/`：React 单页应用。`/` 是公开主页，`/app` 是登录后的工作台。
-- `backend-hono/`：后端。`src/app.ts` 目前是 1600 行的单文件，拆分方案见改造计划 P3。
+- `backend-hono/`：后端。`src/app.ts` 目前是约 1450 行的单文件，拆分方案见改造计划 P3。
 - `mock-ui/`：旧的暖橙色稿和 README 截图。只因视觉回归测试和 README 还在引用而保留，不要当作设计依据，改版完成后删除。
-- `tasks/`、`docs/` 下除上面列出的以外的文档、`AUTHENTICATION-NOTES.md`、`showcase-say-right.md`：历史记录。里面写着「强制」的流程（任务卡、审阅包、INDEX / HANDOFF / SESSION-MEMORY 同步、任务结束即提交并推送）**都不再生效**。`docs/UI设计规范.md` 是已废弃的暖橙色方案。
+- `docs/` 下除上面列出的以外的文档、`AUTHENTICATION-NOTES.md`、`showcase-say-right.md`：历史记录。里面写着「强制」的流程**都不再生效**。
 
 ## 命令
 
@@ -40,7 +40,7 @@ pnpm test:e2e                                               # 仅在任务要求
 ## 不能破的规则
 
 - **宣称必须属实。** README 和主页上的每句功能描述都要有对应的代码和测试。新增或修改这类描述时，指出对应的代码位置；发现对不上的，记进 `docs/portfolio-plan.md` 的 P6 表，不要顺手改文案掩盖。
-- 不读取、搜索或输出 `.dev.vars` 的内容。排查配置只核对变量名；生产变量在 Cloudflare 后台，由 Kai Li 确认。
+- 不读取、搜索或输出 `.dev.vars` 的内容。排查配置只核对变量名；生产变量在 Cloudflare 后台，由 Kai Li 确认。需要真实密钥的脚本用 `node --env-file=.dev.vars` 让进程自己加载，脚本不得打印其中的值。
 - 先写测试，再写实现。测试失败时不得靠放宽断言、跳过用例、增加 mock 或删除用例来通过；先报告现象、判断的原因和可选的修法，等确认。需求变更导致旧断言要改时，先列出要改的每一条。
 - 自动化测试里的模型调用只用固定桩数据，不调用真实模型。唯一例外是 `backend-hono/evals/` 下的评测脚本：它手动执行，不进门禁和 CI。
 - 后端新代码按改造计划 P3 的分层放置（`routes/` → `domain/`、`data/`）；`domain/` 不导入 hono 或 drizzle。不要再往 `app.ts` 里加业务逻辑。
