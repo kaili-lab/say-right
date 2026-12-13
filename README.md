@@ -49,7 +49,7 @@
 Type a Chinese thought → AI rewrites it as natural English → saved as a flashcard → reviewed via FSRS spaced repetition. Most vocabulary apps stop at word lists. SayRight closes the full cycle from expression to retention.
 
 **2. Public landing + protected workspace**
-`/` is a bilingual public landing page for product storytelling, while `/app` is the authenticated workspace for real usage flow. This split improves both onboarding and portfolio presentation.
+`/` is a bilingual public landing page for product storytelling, while `/app` is the authenticated workspace for real usage flow. This split keeps the public introduction separate from the signed-in workflow.
 
 **3. FSRS + AI review scoring**
 During review, optionally type your own English attempt and get an AI score (0–100) mapped to Anki's four grades (Again / Hard / Good / Easy). The FSRS algorithm schedules the next review based on your actual retention — not fixed intervals.
@@ -78,7 +78,7 @@ During review, optionally type your own English attempt and get an AI score (0�
 - **Home dashboard** — today's review count, recent decks, streak stats
 - **Responsive** — bottom nav on mobile, top nav on desktop (Warm Orange theme)
 - **Session auth** — cookie-based auth via better-auth; multi-tenant data isolation
-- **Landing locale toggle** — public page supports Chinese / English switch for global portfolio sharing
+- **Landing locale toggle** — public page supports Chinese / English switch
 
 ---
 
