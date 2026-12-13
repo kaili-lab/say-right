@@ -96,10 +96,9 @@ export function rate(state: SchedulingState, rating: Rating, now: number): Sched
 }
 
 export function previewDueAt(state: SchedulingState, now: number): Record<Rating, number> {
-  return {
-    again: rate(state, 'again', now).dueAt,
-    hard: rate(state, 'hard', now).dueAt,
-    good: rate(state, 'good', now).dueAt,
-    easy: rate(state, 'easy', now).dueAt
-  };
+  // Results come in grade order. preview() parses the card once, so it is cheaper than four rate() calls.
+  const [again, hard, good, easy] = scheduler
+    .preview({ card: toLibraryCard(state), now: new Date(now) })
+    .map(({ card }) => card.dueAt.getTime());
+  return { again, hard, good, easy };
 }

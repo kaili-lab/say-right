@@ -13,6 +13,7 @@ import { createBetterAuth } from './auth';
 import * as schema from './db/schema';
 import {
   newCardState,
+  previewDueAt,
   rate,
   SCHEDULING_ALGORITHM,
   type Rating,
@@ -361,6 +362,15 @@ function buildFsrsStateResponse(state: SchedulingState) {
     difficulty: state.difficulty,
     reps: state.reps,
     lapses: state.lapses
+  };
+}
+
+function buildNextDueAtResponse(dueAt: Record<Rating, number>) {
+  return {
+    again: toIsoTime(dueAt.again),
+    hard: toIsoTime(dueAt.hard),
+    good: toIsoTime(dueAt.good),
+    easy: toIsoTime(dueAt.easy)
   };
 }
 
@@ -1068,11 +1078,13 @@ export function createApp(options: AppOptions = {}) {
 
       return c.json({
         session_id: sessionId,
+        previewed_at: toIsoTime(now),
         cards: selectedCards.map((card) => ({
           card_id: card.cardId,
           front_text: card.frontText,
           back_text: card.backText,
-          fsrs_state: buildFsrsStateResponse(card)
+          fsrs_state: buildFsrsStateResponse(card),
+          next_due_at_by_rating: buildNextDueAtResponse(previewDueAt(card, now))
         }))
       });
     }

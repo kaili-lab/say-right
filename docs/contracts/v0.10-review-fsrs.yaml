@@ -1,0 +1,32 @@
+version: v0.10-review-fsrs
+changes_from: v0.5-review-flow-fsrs
+endpoints:
+  - method: GET
+    path: /review/decks/{deck_id}/session
+    auth: session
+    response:
+      status: 200
+      body:
+        session_id: string
+        previewed_at: datetime
+        cards:
+          - card_id: string
+            front_text: string
+            back_text: string
+            fsrs_state:
+              due_at: datetime
+              stability: number
+              difficulty: number
+              reps: integer
+              lapses: integer
+            next_due_at_by_rating:
+              again: datetime
+              hard: datetime
+              good: datetime
+              easy: datetime
+rules:
+  - 除上面列出的接口外，其余复习接口沿用 v0.5。
+  - 排期使用 FSRS-6（期望记忆率 0.9，学习步长 1 分钟和 10 分钟，重学步长 10 分钟），不再是固定间隔。
+  - next_due_at_by_rating 是在 previewed_at 这一刻评分时，四种评级各自的下次复习时间。
+  - 前端用 next_due_at_by_rating 减 previewed_at 得到显示的间隔，不使用浏览器的本地时间。
+  - 提交评级时按提交的时刻重新计算，最终以 rate 接口返回的 next_due_at 为准。

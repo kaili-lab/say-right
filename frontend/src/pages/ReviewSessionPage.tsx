@@ -14,6 +14,7 @@ import {
   rateReviewCard,
   scoreReviewAnswer,
 } from "./reviewApi";
+import { formatReviewInterval } from "./reviewInterval";
 
 type LoadStatus = "loading" | "ready" | "error";
 type PendingAction = "idle" | "scoring" | "submitting";
@@ -42,6 +43,7 @@ export function ReviewSessionPage() {
   const [pendingAction, setPendingAction] = useState<PendingAction>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [sessionId, setSessionId] = useState("");
+  const [previewedAt, setPreviewedAt] = useState("");
   const [summaryStatus, setSummaryStatus] = useState<SummaryStatus>("idle");
   const [sessionSummary, setSessionSummary] = useState<ReviewSessionSummary | null>(null);
   const [cards, setCards] = useState<ReviewSessionCard[]>([]);
@@ -64,6 +66,7 @@ export function ReviewSessionPage() {
           return;
         }
         setSessionId(session.sessionId);
+        setPreviewedAt(session.previewedAt);
         setCards(session.cards);
         setCurrentIndex(0);
         setUserAnswer("");
@@ -212,7 +215,7 @@ export function ReviewSessionPage() {
     setPendingAction("submitting");
     setErrorMessage("");
 
-    // AI 建议和手动评级并行存在时，以最终点击结果为准；仅当与 AI 建议一致时标记为 ai。
+    // The clicked rating always wins; it only counts as "ai" when it matches the AI suggestion.
     const ratingSource: ReviewRatingSource =
       aiResult && aiResult.suggestedRating === selectedRating ? "ai" : "manual";
 
@@ -385,11 +388,18 @@ export function ReviewSessionPage() {
                   key={option.value}
                   type="button"
                   onClick={() => setSelectedRating(option.value)}
-                  className={`h-11 rounded-xl text-sm font-bold text-white transition ${
+                  aria-label={option.label}
+                  aria-describedby={`rating-interval-${option.value}`}
+                  className={`flex h-14 flex-col items-center justify-center rounded-xl text-sm font-bold text-white transition ${
                     option.className
                   } ${selectedRating === option.value ? "ring-2 ring-stone-700/40" : "opacity-85 hover:opacity-100"}`}
                 >
-                  {option.label}
+                  <span>{option.label}</span>
+                  {currentCard ? (
+                    <span id={`rating-interval-${option.value}`} className="text-xs font-medium">
+                      {formatReviewInterval(previewedAt, currentCard.nextDueAtByRating[option.value])}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>

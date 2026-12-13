@@ -46,12 +46,19 @@ describe("review-deck-list", () => {
       new Response(
         JSON.stringify({
           session_id: "session-from-list",
+          previewed_at: "2026-01-01T12:00:00Z",
           cards: [
             {
               card_id: "card-from-list",
               front_text: "这个我再想想。",
               back_text: "Let me think about this.",
               fsrs_state: {},
+              next_due_at_by_rating: {
+                again: "2026-01-01T12:01:00Z",
+                hard: "2026-01-01T12:05:30Z",
+                good: "2026-01-01T12:10:00Z",
+                easy: "2026-01-09T12:00:00Z",
+              },
             },
           ],
         }),

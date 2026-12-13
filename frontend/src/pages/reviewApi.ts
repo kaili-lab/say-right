@@ -11,10 +11,12 @@ type ReviewSessionApiCard = {
   front_text: string;
   back_text: string;
   fsrs_state: Record<string, unknown>;
+  next_due_at_by_rating: Record<ReviewRatingValue, string>;
 };
 
 type ReviewSessionApiResponse = {
   session_id: string;
+  previewed_at: string;
   cards: ReviewSessionApiCard[];
 };
 
@@ -50,10 +52,12 @@ export type ReviewSessionCard = {
   frontText: string;
   backText: string;
   fsrsState: Record<string, unknown>;
+  nextDueAtByRating: Record<ReviewRatingValue, string>;
 };
 
 export type ReviewSessionData = {
   sessionId: string;
+  previewedAt: string;
   cards: ReviewSessionCard[];
 };
 
@@ -94,7 +98,7 @@ async function parseErrorMessage(response: Response) {
       detail = payload.detail;
     }
   } catch {
-    // 容错：后端错误不一定返回 JSON，保持通用错误提示即可。
+    // Error bodies are not always JSON; keep the generic message.
   }
 
   return detail;
@@ -134,11 +138,13 @@ export async function fetchReviewSession(deckId: string, fetchImpl: typeof fetch
 
   return {
     sessionId: payload.session_id,
+    previewedAt: payload.previewed_at,
     cards: payload.cards.map((card) => ({
       cardId: card.card_id,
       frontText: card.front_text,
       backText: card.back_text,
       fsrsState: card.fsrs_state,
+      nextDueAtByRating: card.next_due_at_by_rating,
     })),
   };
 }

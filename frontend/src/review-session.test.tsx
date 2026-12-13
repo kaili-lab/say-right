@@ -21,18 +21,31 @@ describe("review-session", () => {
         new Response(
           JSON.stringify({
             session_id: "session-001",
+            previewed_at: "2026-01-01T12:00:00Z",
             cards: [
               {
                 card_id: "card-001",
                 front_text: "这个我再想想。",
                 back_text: "Let me think about this.",
                 fsrs_state: {},
+                next_due_at_by_rating: {
+                  again: "2026-01-01T12:01:00Z",
+                  hard: "2026-01-01T12:05:30Z",
+                  good: "2026-01-01T12:10:00Z",
+                  easy: "2026-01-09T12:00:00Z",
+                },
               },
               {
                 card_id: "card-002",
                 front_text: "我晚点给你回复。",
                 back_text: "I will get back to you later.",
                 fsrs_state: {},
+                next_due_at_by_rating: {
+                  again: "2026-01-01T12:01:00Z",
+                  hard: "2026-01-01T12:05:30Z",
+                  good: "2026-01-01T12:10:00Z",
+                  easy: "2026-01-09T12:00:00Z",
+                },
               },
             ],
           }),
@@ -106,12 +119,19 @@ describe("review-session", () => {
         new Response(
           JSON.stringify({
             session_id: "session-002",
+            previewed_at: "2026-01-01T12:00:00Z",
             cards: [
               {
                 card_id: "card-101",
                 front_text: "你今天有空吗？",
                 back_text: "Are you free today?",
                 fsrs_state: {},
+                next_due_at_by_rating: {
+                  again: "2026-01-01T12:01:00Z",
+                  hard: "2026-01-01T12:05:30Z",
+                  good: "2026-01-01T12:10:00Z",
+                  easy: "2026-01-09T12:00:00Z",
+                },
               },
             ],
           }),
@@ -186,5 +206,74 @@ describe("review-session", () => {
         }),
       ),
     );
+  });
+
+  it("shows the interval the server computed for each rating, and updates it per card", async () => {
+    const user = userEvent.setup();
+
+    mockFetch
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            session_id: "session-003",
+            previewed_at: "2026-01-01T12:00:00Z",
+            cards: [
+              {
+                card_id: "card-new",
+                front_text: "你好。",
+                back_text: "Hi.",
+                fsrs_state: {},
+                next_due_at_by_rating: {
+                  again: "2026-01-01T12:01:00Z",
+                  hard: "2026-01-01T12:05:30Z",
+                  good: "2026-01-01T12:10:00Z",
+                  easy: "2026-01-09T12:00:00Z",
+                },
+              },
+              {
+                card_id: "card-mature",
+                front_text: "谢谢。",
+                back_text: "Thank you.",
+                fsrs_state: {},
+                next_due_at_by_rating: {
+                  again: "2026-01-01T12:10:00Z",
+                  hard: "2026-01-15T12:00:00Z",
+                  good: "2026-01-29T12:00:00Z",
+                  easy: "2026-02-20T12:00:00Z",
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ next_due_at: "2026-01-01T12:10:00Z", updated_fsrs_state: {} }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    vi.stubGlobal("fetch", mockFetch);
+
+    render(
+      <MemoryRouter initialEntries={["/review/session/deck-daily"]}>
+        <App />
+      </MemoryRouter>,
+    );
+
+    await screen.findByText("你好。");
+    expect(screen.getByRole("button", { name: "Again" })).toHaveTextContent("1 分钟后");
+    expect(screen.getByRole("button", { name: "Hard" })).toHaveTextContent("6 分钟后");
+    expect(screen.getByRole("button", { name: "Good" })).toHaveTextContent("10 分钟后");
+    expect(screen.getByRole("button", { name: "Easy" })).toHaveTextContent("8 天后");
+
+    await user.click(screen.getByRole("button", { name: "Good" }));
+    await user.click(screen.getByRole("button", { name: "下一张" }));
+
+    await screen.findByText("谢谢。");
+    expect(screen.getByRole("button", { name: "Again" })).toHaveTextContent("10 分钟后");
+    expect(screen.getByRole("button", { name: "Good" })).toHaveTextContent("28 天后");
+    expect(screen.getByRole("button", { name: "Good" })).toHaveAccessibleDescription("28 天后");
   });
 });

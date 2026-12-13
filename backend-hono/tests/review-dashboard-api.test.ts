@@ -10,7 +10,7 @@ import { migrate } from 'drizzle-orm/libsql/migrator';
 import * as schema from '../src/db/schema';
 import { createBetterAuth } from '../src/auth';
 import { createApp } from '../src/app';
-import { newCardState, rate, type Rating, type SchedulingState } from '../src/domain/scheduling';
+import { newCardState, previewDueAt, rate, type Rating, type SchedulingState } from '../src/domain/scheduling';
 
 const ORIGIN = 'http://localhost:5173';
 const BASE_URL = 'http://local.test';
@@ -628,6 +628,50 @@ describe('HONO-007 Review/Dashboard API parity', () => {
           stability: expected.stability,
           difficulty: expected.difficulty
         });
+      }
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it('review session returns the next due time of every rating, per card', async () => {
+    const fixture = await createFixture();
+    try {
+      const cookie = await fixture.signUpAndGetCookie(`review-preview-${randomUUID()}@example.com`);
+      const deckId = await fixture.createDeck(cookie, 'Travel');
+      const userId = await fixture.findDeckOwner(deckId);
+      const now = Date.now();
+      const dueAt = now - 60_000;
+
+      const newCardId = await fixture.insertCard({
+        userId, deckId, frontText: '你好', backText: 'Hi', dueAt, reps: 0, stability: 0, difficulty: 0
+      });
+      const reviewCardId = await fixture.insertCard({
+        userId, deckId, frontText: '谢谢', backText: 'Thank you', dueAt, reps: 3, stability: 10, difficulty: 5
+      });
+      const reviewFields = { state: 'review', scheduledDays: 10, lastReviewAt: dueAt - 10 * 86_400_000 } as const;
+      await fixture.db.update(schema.cards).set(reviewFields).where(eq(schema.cards.cardId, reviewCardId));
+
+      const response = await fixture.requestWithCookie(`/review/decks/${deckId}/session`, cookie, { method: 'GET' });
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as {
+        previewed_at: string;
+        cards: Array<{ card_id: string; next_due_at_by_rating: Record<Rating, string> }>;
+      };
+
+      const previewedAt = Date.parse(body.previewed_at);
+      const expectedStates: Record<string, SchedulingState> = {
+        [newCardId]: newCardState(dueAt),
+        [reviewCardId]: {
+          ...reviewFields, dueAt, stability: 10, difficulty: 5, learningStep: 0, reps: 3, lapses: 0
+        }
+      };
+      expect(body.cards).toHaveLength(2);
+      for (const card of body.cards) {
+        const actual = Object.fromEntries(
+          Object.entries(card.next_due_at_by_rating).map(([rating, iso]) => [rating, Date.parse(iso)])
+        );
+        expect(actual).toEqual(previewDueAt(expectedStates[card.card_id]!, previewedAt));
       }
     } finally {
       await fixture.cleanup();

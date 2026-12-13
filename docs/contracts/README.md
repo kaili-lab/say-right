@@ -16,3 +16,5 @@
 - `v0.6-dashboard.yaml`：首页概览（显示名、洞察与学习统计）
 - `v0.7-record-save-manual.yaml`：记录页手动选分组保存卡片
 - `v0.8-auth-session.yaml`：Better Auth 会话鉴权（Hono 迁移）
+- `v0.9-speech-transcribe.yaml`：语音转文字
+- `v0.10-review-fsrs.yaml`：FSRS-6 排期，复习会话返回四种评级各自的下次时间

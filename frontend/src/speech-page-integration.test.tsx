@@ -158,12 +158,19 @@ describe("speech-page-integration", () => {
           new Response(
             JSON.stringify({
               session_id: "session-001",
+              previewed_at: "2026-01-01T12:00:00Z",
               cards: [
                 {
                   card_id: "card-001",
                   front_text: "你今天有空吗？",
                   back_text: "Are you free today?",
                   fsrs_state: {},
+                  next_due_at_by_rating: {
+                    again: "2026-01-01T12:01:00Z",
+                    hard: "2026-01-01T12:05:30Z",
+                    good: "2026-01-01T12:10:00Z",
+                    easy: "2026-01-09T12:00:00Z",
+                  },
                 },
               ],
             }),
