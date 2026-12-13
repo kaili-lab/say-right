@@ -20,9 +20,9 @@
 | 步骤 | 做什么 | 完成标准 | 前置 | 状态 |
 |---|---|---|---|---|
 | 0 | 清理旧目录、重写 AGENTS.md、主页稿入库 | - | - | 已完成（2026-12-13） |
-| 0.1 | 修好本机门禁；CI 的 Node 和 pnpm 版本对齐到本机 | 两侧的门禁命令、`pnpm dev`、`wrangler deploy --dry-run` 在本机都能跑完；CI 配置改为 Node 24、pnpm 11 | 待确认第 5 条 | 本机门禁已能跑通（2026-12-13）；其余见准备清单 B1 |
+| 0.1 | 修好本机门禁；CI 的 Node 和 pnpm 版本对齐到本机 | 两侧的门禁命令、`pnpm dev`、`wrangler deploy --dry-run` 在本机都能跑完；CI 配置改为 Node 24、pnpm 11 | 待确认第 5 条 | 进行中（2026-12-13）。两侧门禁、`deploy --dry-run`、从零按锁文件安装都通过；CI 配置已改，推送到 `main` 后才会真正运行。剩一项：两侧 `pnpm dev` 能启动，还没有请求过 |
 | **P1** | **换成真正的 FSRS** | | | |
-| 1.1 | 探针：`ts-fsrs` 能否在 Workers 上打包并运行 | 最小测试通过；在 `wrangler dev` 下真实调用一次调度并拿到结果；`wrangler deploy --dry-run` 通过；写明用 6.x 还是退到 5.2.3，以及 `Reschedule.replay()` 的实际签名 | 0.1 | 未开始（准备清单 B1） |
+| 1.1 | 探针：`ts-fsrs` 能否在 Workers 上打包并运行 | 最小测试通过；在 `wrangler dev` 下真实调用一次调度并拿到结果；`wrangler deploy --dry-run` 通过；写明用 6.x 还是退到 5.2.3，以及 `Reschedule.replay()` 的实际签名 | 0.1 | 进行中（2026-12-13）。用 6.0.1；最小测试和打包通过，签名见 P1「旧数据怎么办」。剩一项：在 `wrangler dev` 下真实请求一次 |
 | 1.2 | `domain/scheduling.ts` 三个纯函数和测试，不碰数据库和接口 | P1「测试」里除数据库往返以外的各条通过 | 1.1 | 未开始 |
 | 1.3 | 数据库迁移；评分接口和新卡创建改用新调度；修改旧断言；流水线在部署前执行线上迁移（见「线上数据库迁移」） | `scheduleNextFsrsState` 已删除；状态存取往返测试通过 | 1.2、准备清单 A2 | 未开始 |
 | 1.4 | 重放脚本，在本地 D1 上演练 | 演练输出附在会话里；线上应用由 Kai Li 执行 | 1.3 | 未开始 |
@@ -141,7 +141,7 @@ MCP 部分，三个问题各要一个结论：
 2. Postgres → D1 的一次性迁移工具还留不留？范围：`backend-hono/scripts/migration/`、`backend-hono/src/migration/snapshot.ts`、`backend-hono/tests/migration-tools.test.ts`、`package.json` 里三条 `migration:*` 脚本、`docs/HONO-009*.md`、`docs/HONO-010*.md`。迁移已完成，它们现在只是历史记录。
 3. `tasks/` 和 `docs/` 下的旧流程文档（约 3000 行）是否移到 `docs/archive/`。目前原地保留，AGENTS.md 已声明它们不再生效。
 4. 是否删除 `POST /records/save-with-agent`（自动分组）。它名义上是 Agent，实际是 `decideDeckName` 里的关键词匹配，生产代码里还带着 `__AGENT_ERROR__` 这类测试暗号。不区分大小写搜索 `frontend/src`、`frontend/tests`、`backend-hono/tests`，除 `recordApi.ts` 里的 `saveRecordWithAgent` 函数本身外没有任何调用。README 的 Roadmap 写的是「重新评估后再决定去留」，所以这里不替你定。建议删除；保留的话就不能再叫 Agent。
-5. 本机的 pnpm 是 11.6，CI 固定用 10。pnpm 11 要求逐个决定依赖的构建脚本能否运行，没决定时门禁命令会中止。2026-12-13 中午 `frontend/` 和 `backend-hono/` 下各出现了一个 `pnpm-workspace.yaml`（把 esbuild、sharp、workerd 的构建脚本设为不运行），之后本机的 `pnpm lint` 和 `pnpm check` 都能跑完。建议把这两个文件提交，并把 CI 对齐到本机的 Node 24 和 pnpm 11（理由见准备清单 B1 第 2 条）。B1 默认按这个建议执行；不同意的话在发起 B1 之前说。
+5. 本机的 pnpm 是 11.6，CI 固定用 10。pnpm 11 要求逐个决定依赖的构建脚本能否运行，没决定时门禁命令会中止。2026-12-13 中午 `frontend/` 和 `backend-hono/` 下各出现了一个 `pnpm-workspace.yaml`（把 esbuild、sharp、workerd 的构建脚本设为不运行），之后本机的 `pnpm lint` 和 `pnpm check` 都能跑完。建议把这两个文件提交，并把 CI 对齐到本机的 Node 24 和 pnpm 11（理由见准备清单 B1 第 2 条）。B1 默认按这个建议执行；不同意的话在发起 B1 之前说。**已按建议执行（2026-12-13）**：两个文件和 CI 改动已提交在 `chore/toolchain-fsrs-spike` 分支上，未推送。
 
 ## 模型提供方：AIHubMix
 
@@ -213,7 +213,9 @@ MCP 部分，三个问题各要一个结论：
 - 6.x 默认算法是 FSRS-7，也支持 FSRS-6。5.x 用的也是 FSRS-6。
 - 6.x 的写法是 `scheduler.newCard({ now, cardId })`、`scheduler.review({ card, grade, now })`（返回 `{ card, revlog }`，不修改传入的卡片）、`scheduler.preview({ card, now })`（一次给出四种评分各自的结果）。
 - FSRS-6 的卡片字段：`cardId, stability, difficulty, dueAt, lastReviewAt, reps, learningStep, scheduledDays, lapses, state, scheduleStatus`。时间是 `Date`。
-- `DefaultScheduler()` 返回 Promise；`defineScheduler(...).create(...)` 是同步的。
+- `DefaultScheduler()` 返回 Promise；`defineScheduler(...).create(...)` 是同步的。`domain/scheduling.ts` 的三个函数是同步的，所以要么在模块顶层 `await DefaultScheduler({ version: 'FSRS-6', ... })`（探针用这种写法，打包通过），要么用 `defineScheduler` 自己组装各项策略。
+- 6.0.1 会给没传 `cardId` 的新卡随机生成一个，比较两张卡是否相等时要传入固定的 `cardId` 或排除这个字段。
+- 按本节的参数，新卡四种评分的下次时间实测是 1 分钟、5.5 分钟、10 分钟、8 天。
 
 **算法版本显式写死为 FSRS-6**，不依赖默认值。理由：FSRS-7 的卡片多一个 `stabilityFast` 字段，并使用另一套参数，它的完整字段表这次没有核实到。先用字段已确认的版本，以后升级是一次有意识的迁移。
 
@@ -262,7 +264,24 @@ previewDueAt(state: SchedulingState, now: number): Record<Rating, number>
 
 已经复习过的卡片，库里的 `stability / difficulty` 是旧阶梯算出来的，没有意义。但 `review_logs` 里保存了每张卡每次的评分和时间，所以可以**按时间顺序把日志重新喂给真正的调度器**，重建出正确的状态。
 
-- 库在 `ts-fsrs/reschedule` 子路径下自带重放功能（迁移指南提到 `Reschedule.replay()`，具体签名没有核实）。先评估它；不合用再用自己的 `rate()` 逐条重放。
+- 库在 `ts-fsrs/reschedule` 子路径下自带重放功能。6.0.1 类型定义里的实际签名（2026-12-13 核实）：
+
+  ```ts
+  class Reschedule<Scheduler extends AnySchedulerCore> {
+    constructor(scheduler: Scheduler);
+    replay(
+      input: ReplayInput<MemoryStateOf<Scheduler>, TimeOf<Scheduler>>, // { history, initialState? }
+      options?: RescheduleOptions                                      // { sortHistory?: boolean }，默认 true
+    ): ReplayResult<MemoryStateOf<Scheduler>>;                         // { memoryState, memoryStates }
+    reschedule(
+      input: RescheduleInput<CardOf<Scheduler>, TimeOf<Scheduler>>,    // { history, initialCard? }
+      options?: RescheduleOptions
+    ): RescheduleResult<Scheduler>;                                    // { results, card }
+  }
+  // history 的每一项是 { rating, reviewTime }
+  ```
+
+  **`replay()` 不够用**：它只返回 `stability` 和 `difficulty`，没有到期时间、状态和计数。需要完整卡片时用同一个类的 `reschedule()`。探针用一串 5 次评分（含一次 again）对比过，除随机的 `cardId` 外，`reschedule()` 的结果和逐次调用 `review()` 相同。历史为空时两个方法都会抛错，所以 `reps = 0` 的卡不要传进去。
 - 写一个脚本：读出日志 → 在本地重放 → 生成一份 UPDATE 语句的 SQL 文件。先人工检查 SQL，再用 `wrangler d1 execute --file` 应用。
 - 先在本地 D1 上演练，再动线上。线上那一步由 Kai Li 执行。
 - 从没复习过的卡（`reps = 0`）直接按新卡处理。
@@ -492,6 +511,7 @@ backend-hono/evals/
 | Group Agent 自动分组 | README Roadmap、契约 v0.4 | 关键词匹配 | 等待确认第 4 条：删除则 Roadmap 去掉；保留则不再叫 Agent |
 | Roadmap：接入真实模型、部署、语音输入均「待做」 | README Roadmap | 适配器、部署流水线、语音转写都已有提交 | 按现状重写 Roadmap |
 | AI 打分 0 ~ 100 并映射四档 | README Highlights | 真实模型路径已实现；质量未度量 | P5 |
+| 环境要求 Node.js 20+ | README、README_CN 第 110 行 | `ts-fsrs` 6 声明需要 Node >= 24，CI 也已改为 24 | 重写 README 时改为 24+ |
 | Warm Orange 主题、四张截图 | README | 改版后失效 | P7 完成后换截图，届时删除整个 `mock-ui/` |
 
 ---
