@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createClient } from '@libsql/client';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/libsql';
 import { migrate } from 'drizzle-orm/libsql/migrator';
 import * as schema from '../src/db/schema';
@@ -138,31 +138,6 @@ async function createFixture() {
     return cardId;
   }
 
-  async function recomputeDeckCounts(deckId: string) {
-    const now = Date.now();
-    const [counts] = await db
-      .select({
-        totalCount: sql<number>`count(*)`,
-        newCount: sql<number>`sum(case when ${schema.cards.reps} = 0 then 1 else 0 end)`,
-        dueCount: sql<number>`sum(case when ${schema.cards.reps} > 0 and ${schema.cards.dueAt} <= ${now} then 1 else 0 end)`
-      })
-      .from(schema.cards)
-      .where(eq(schema.cards.deckId, deckId));
-
-    const totalCount = Number(counts?.totalCount ?? 0);
-    const newCount = Number(counts?.newCount ?? 0);
-    const dueCount = Number(counts?.dueCount ?? 0);
-
-    await db
-      .update(schema.decks)
-      .set({
-        newCount,
-        dueCount,
-        learningCount: Math.max(totalCount - newCount - dueCount, 0)
-      })
-      .where(eq(schema.decks.deckId, deckId));
-  }
-
   async function createReviewSession(userId: string, deckId: string, cardIds: string[]) {
     const sessionId = randomUUID();
     await db.insert(schema.reviewSessions).values({
@@ -220,7 +195,6 @@ async function createFixture() {
     createDeck,
     findDeckOwner,
     insertCard,
-    recomputeDeckCounts,
     createReviewSession,
     insertReviewLog,
     async cleanup() {
@@ -298,8 +272,6 @@ describe('HONO-007 Review/Dashboard API parity', () => {
         reps: 1
       });
 
-      await fixture.recomputeDeckCounts(travelDeckId);
-      await fixture.recomputeDeckCounts(foodDeckId);
 
       const reviewDecksResponse = await fixture.requestWithCookie('/review/decks', cookie, { method: 'GET' });
       expect(reviewDecksResponse.status).toBe(200);
@@ -446,7 +418,6 @@ describe('HONO-007 Review/Dashboard API parity', () => {
         stability: 2,
         difficulty: 5
       });
-      await fixture.recomputeDeckCounts(deckId);
 
       const sessionResponse = await fixture.requestWithCookie(`/review/decks/${deckId}/session`, cookie, {
         method: 'GET'
@@ -721,8 +692,6 @@ describe('HONO-007 Review/Dashboard API parity', () => {
         difficulty: 0
       });
 
-      await fixture.recomputeDeckCounts(travelDeckId);
-      await fixture.recomputeDeckCounts(workDeckId);
 
       const sessionResponse = await fixture.requestWithCookie(`/review/decks/${travelDeckId}/session`, cookie, {
         method: 'GET'
@@ -774,6 +743,51 @@ describe('HONO-007 Review/Dashboard API parity', () => {
       expect(recentDeckIds.has(travelDeckId)).toBe(true);
       expect(recentDeckIds.has(workDeckId)).toBe(true);
     } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it('counts a card as due once its time comes, without any write in between', async () => {
+    const fixture = await createFixture();
+    try {
+      const cookie = await fixture.signUpAndGetCookie(`due-clock-${randomUUID()}@example.com`);
+      const deckId = await fixture.createDeck(cookie, 'Travel');
+      const userId = await fixture.findDeckOwner(deckId);
+      const now = Date.now();
+      const day = 86_400_000;
+      const card = { userId, deckId, frontText: '你好', backText: 'Hi' };
+      await fixture.insertCard({ ...card, dueAt: now - day, reps: 2 });
+      await fixture.insertCard({ ...card, dueAt: now + 3 * day, reps: 1 });
+      await fixture.insertCard({ ...card, dueAt: now + 30 * day, reps: 4 });
+      // A card that was never rated counts as new whatever its due time is.
+      await fixture.insertCard({ ...card, dueAt: now + day, reps: 0 });
+
+      async function readCounts() {
+        const read = async (path: string) =>
+          (await fixture.requestWithCookie(path, cookie, { method: 'GET' })).json();
+        const decks = (await read('/decks')) as Array<Record<string, unknown>>;
+        const reviewDecks = (await read('/review/decks')) as Array<Record<string, unknown>>;
+        const home = (await read('/dashboard/home-summary')) as {
+          total_cards: number;
+          total_due: number;
+          recent_decks: Array<Record<string, unknown>>;
+        };
+        const deck = decks.find((item) => item.id === deckId);
+        return {
+          deck: [deck?.new_count, deck?.learning_count, deck?.due_count],
+          review: reviewDecks.find((item) => item.deck_id === deckId)?.due_count,
+          home: home.recent_decks.find((item) => item.id === deckId)?.due_count,
+          totalDue: home.total_due,
+          totalCards: home.total_cards
+        };
+      }
+
+      expect(await readCounts()).toEqual({ deck: [1, 2, 1], review: 2, home: 2, totalDue: 2, totalCards: 4 });
+
+      vi.spyOn(Date, 'now').mockReturnValue(now + 4 * day);
+      expect(await readCounts()).toEqual({ deck: [1, 1, 2], review: 3, home: 3, totalDue: 3, totalCards: 4 });
+    } finally {
+      vi.restoreAllMocks();
       await fixture.cleanup();
     }
   });

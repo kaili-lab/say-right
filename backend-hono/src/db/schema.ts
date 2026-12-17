@@ -30,6 +30,9 @@ export const decks = sqliteTable(
       .references(() => users.userId, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     isDefault: integer('is_default', { mode: 'boolean' }).notNull().default(false),
+    // The three counts are unused since 2026-12: they went stale as cards became due, so reads count the cards.
+    // Do not remove them here. Dropping a column with a CHECK makes Drizzle rebuild `decks`,
+    // and on D1 that cascades into cards, sessions and review logs.
     newCount: integer('new_count').notNull().default(0),
     learningCount: integer('learning_count').notNull().default(0),
     dueCount: integer('due_count').notNull().default(0),

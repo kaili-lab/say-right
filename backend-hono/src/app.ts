@@ -11,6 +11,7 @@ import { drizzle } from 'drizzle-orm/d1';
 import { z } from 'zod';
 import { createBetterAuth } from './auth';
 import { type Database, isUniqueConstraintError } from './data/database';
+import { listDecksWithCounts } from './data/decks';
 import { recordRating } from './data/review';
 import * as schema from './db/schema';
 import {
@@ -486,9 +487,6 @@ async function ensureDefaultDeck(db: Database, userId: string) {
     userId,
     name: DEFAULT_DECK_NAME,
     isDefault: true,
-    newCount: 0,
-    learningCount: 0,
-    dueCount: 0,
     createdAt: Date.now()
   });
 
@@ -503,32 +501,6 @@ async function ensureDefaultDeck(db: Database, userId: string) {
   }
 
   return createdDefault;
-}
-
-async function refreshDeckCounts(db: Database, deckId: string) {
-  const now = Date.now();
-  const [counts] = await db
-    .select({
-      totalCount: sql<number>`count(*)`,
-      newCount: sql<number>`sum(case when ${schema.cards.reps} = 0 then 1 else 0 end)`,
-      dueCount: sql<number>`sum(case when ${schema.cards.reps} > 0 and ${schema.cards.dueAt} <= ${now} then 1 else 0 end)`
-    })
-    .from(schema.cards)
-    .where(eq(schema.cards.deckId, deckId));
-
-  const totalCount = Number(counts?.totalCount ?? 0);
-  const newCount = Number(counts?.newCount ?? 0);
-  const dueCount = Number(counts?.dueCount ?? 0);
-  const learningCount = Math.max(totalCount - newCount - dueCount, 0);
-
-  await db
-    .update(schema.decks)
-    .set({
-      newCount,
-      dueCount,
-      learningCount
-    })
-    .where(eq(schema.decks.deckId, deckId));
 }
 
 async function countDailyRatedStats(
@@ -774,11 +746,7 @@ export function createApp(options: AppOptions = {}) {
     const currentUser = c.get('currentUser');
 
     await ensureDefaultDeck(db, currentUser.userId);
-    const decks = await db
-      .select()
-      .from(schema.decks)
-      .where(eq(schema.decks.userId, currentUser.userId))
-      .orderBy(schema.decks.createdAt, schema.decks.deckId);
+    const decks = await listDecksWithCounts(db, currentUser.userId, Date.now());
 
     return c.json(
       decks.map((deck) => ({
@@ -813,9 +781,6 @@ export function createApp(options: AppOptions = {}) {
           userId: currentUser.userId,
           name: payload.name,
           isDefault: false,
-          newCount: 0,
-          learningCount: 0,
-          dueCount: 0,
           createdAt: Date.now()
         });
       } catch (error) {
@@ -944,7 +909,6 @@ export function createApp(options: AppOptions = {}) {
       }
 
       await db.delete(schema.cards).where(eq(schema.cards.cardId, cardId));
-      await refreshDeckCounts(db, card.deckId);
 
       return c.body(null, 204);
     }
@@ -979,8 +943,6 @@ export function createApp(options: AppOptions = {}) {
           })
           .where(eq(schema.cards.cardId, card.cardId));
 
-        await refreshDeckCounts(db, card.deckId);
-        await refreshDeckCounts(db, payload.to_deck_id);
       }
 
       const [movedCard] = await db
@@ -1001,10 +963,7 @@ export function createApp(options: AppOptions = {}) {
     const currentUser = c.get('currentUser');
     await ensureDefaultDeck(db, currentUser.userId);
 
-    const decks = await db
-      .select()
-      .from(schema.decks)
-      .where(eq(schema.decks.userId, currentUser.userId));
+    const decks = await listDecksWithCounts(db, currentUser.userId, Date.now());
 
     const summaries = decks
       .map((deck) => ({
@@ -1173,7 +1132,6 @@ export function createApp(options: AppOptions = {}) {
       if (!snapshot) {
         return c.json({ detail: 'card was changed by another request' }, 409);
       }
-      await refreshDeckCounts(db, card.deckId);
 
       return c.json({
         next_due_at: snapshot.due_at,
@@ -1245,29 +1203,14 @@ export function createApp(options: AppOptions = {}) {
     const now = Date.now();
     await ensureDefaultDeck(db, currentUser.userId);
 
-    const [totalCardsRow] = await db
-      .select({ total: sql<number>`count(*)` })
-      .from(schema.cards)
-      .where(eq(schema.cards.userId, currentUser.userId));
-    const totalCards = Number(totalCardsRow?.total ?? 0);
-
-    const [totalDueRow] = await db
-      .select({ total: sql<number>`sum(${schema.decks.dueCount} + ${schema.decks.newCount})` })
-      .from(schema.decks)
-      .where(eq(schema.decks.userId, currentUser.userId));
-    const totalDue = Number(totalDueRow?.total ?? 0);
-
-    const recentDeckRows = await db
-      .select({
-        id: schema.decks.deckId,
-        name: schema.decks.name,
-        dueCount: schema.decks.dueCount,
-        newCount: schema.decks.newCount
-      })
-      .from(schema.decks)
-      .where(eq(schema.decks.userId, currentUser.userId))
-      .orderBy(desc(schema.decks.createdAt), desc(schema.decks.deckId))
-      .limit(3);
+    const decks = (await listDecksWithCounts(db, currentUser.userId, now)).map((deck) => ({
+      ...deck,
+      cardCount: deck.newCount + deck.learningCount + deck.dueCount,
+      reviewableCount: deck.newCount + deck.dueCount
+    }));
+    const totalCards = decks.reduce((sum, deck) => sum + deck.cardCount, 0);
+    const totalDue = decks.reduce((sum, deck) => sum + deck.reviewableCount, 0);
+    const recentDecks = decks.slice(-3).reverse();
 
     const reviewLogs = await db
       .select({
@@ -1299,10 +1242,10 @@ export function createApp(options: AppOptions = {}) {
       mastered_count: masteredCount,
       total_cards: totalCards,
       total_due: totalDue,
-      recent_decks: recentDeckRows.map((deck) => ({
-        id: deck.id,
+      recent_decks: recentDecks.map((deck) => ({
+        id: deck.deckId,
         name: deck.name,
-        due_count: deck.dueCount + deck.newCount
+        due_count: deck.reviewableCount
       }))
     });
   });
@@ -1358,7 +1301,6 @@ export function createApp(options: AppOptions = {}) {
         createdAt: now,
         updatedAt: now
       });
-      await refreshDeckCounts(db, deck.deckId);
 
       return c.json(
         {
