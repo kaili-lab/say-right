@@ -1,0 +1,9 @@
+# Used only by the tests that run against the local D1 simulator.
+# It lives outside the project root so that wrangler does not find and load .dev.vars.
+name = "say-right-hono-tests"
+compatibility_date = "2026-03-05"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "say-right-tests"
+database_id = "00000000-0000-0000-0000-000000000000"

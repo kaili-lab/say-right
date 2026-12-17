@@ -22,6 +22,13 @@
       "when": 1797157699317,
       "tag": "0002_fsrs_card_state",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797478118249,
+      "tag": "0003_review_log_request_id",
+      "breakpoints": true
     }
   ]
 }

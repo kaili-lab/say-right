@@ -203,6 +203,8 @@ export async function rateReviewCard(
     ratingSource: ReviewRatingSource;
     ratingValue: ReviewRatingValue;
     userAnswer?: string;
+    /** Identifies this one rating; a retry must send the same value. */
+    requestId: string;
   },
   fetchImpl: typeof fetch = fetch,
 ): Promise<ReviewRateResult> {
@@ -216,6 +218,7 @@ export async function rateReviewCard(
         rating_source: params.ratingSource,
         rating_value: params.ratingValue,
         user_answer: params.userAnswer,
+        request_id: params.requestId,
       }),
     },
     fetchImpl,

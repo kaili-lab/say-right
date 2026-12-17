@@ -6,6 +6,49 @@ import { afterEach, vi } from "vitest";
 import App from "./App";
 
 const mockFetch = vi.fn<typeof fetch>();
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
+
+function rateResponse() {
+  return jsonResponse({ next_due_at: "2026-01-01T12:10:00Z", updated_fsrs_state: {} });
+}
+
+function sessionResponse(sessionId: string, cards: Array<[id: string, frontText: string]>) {
+  return jsonResponse({
+    session_id: sessionId,
+    previewed_at: "2026-01-01T12:00:00Z",
+    cards: cards.map(([id, frontText]) => ({
+      card_id: id,
+      front_text: frontText,
+      back_text: "Answer.",
+      fsrs_state: {},
+      next_due_at_by_rating: {
+        again: "2026-01-01T12:01:00Z",
+        hard: "2026-01-01T12:05:30Z",
+        good: "2026-01-01T12:10:00Z",
+        easy: "2026-01-09T12:00:00Z",
+      },
+    })),
+  });
+}
+
+function renderSession() {
+  render(
+    <MemoryRouter initialEntries={["/review/session/deck-daily"]}>
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+/** Bodies of the rating requests sent so far, in order. */
+function sentRatings(sessionId: string) {
+  return mockFetch.mock.calls
+    .filter(([url]) => String(url).endsWith(`/review/session/${sessionId}/rate`))
+    .map(([, init]) => JSON.parse(String(init?.body)) as Record<string, string>);
+}
 
 describe("review-session", () => {
   afterEach(() => {
@@ -195,17 +238,76 @@ describe("review-session", () => {
     await waitFor(() =>
       expect(mockFetch).toHaveBeenCalledWith(
         "http://localhost:8787/review/session/session-002/rate",
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({
-            card_id: "card-101",
-            rating_source: "manual",
-            rating_value: "again",
-            user_answer: "Are you available today?",
-          }),
-        }),
+        expect.objectContaining({ method: "POST" }),
       ),
     );
+    expect(sentRatings("session-002")).toEqual([
+      {
+        card_id: "card-101",
+        rating_source: "manual",
+        rating_value: "again",
+        user_answer: "Are you available today?",
+        request_id: expect.stringMatching(UUID_PATTERN),
+      },
+    ]);
+  });
+
+  it("retries a failed rating with the same request_id and uses a new one for the next card", async () => {
+    const user = userEvent.setup();
+    mockFetch
+      .mockResolvedValueOnce(sessionResponse("session-004", [["card-1", "第一张"], ["card-2", "第二张"]]))
+      .mockRejectedValueOnce(new TypeError("network timeout"))
+      .mockResolvedValueOnce(rateResponse())
+      .mockResolvedValueOnce(rateResponse())
+      .mockResolvedValueOnce(jsonResponse({ detail: "unavailable" }, 503));
+    vi.stubGlobal("fetch", mockFetch);
+    renderSession();
+
+    await screen.findByText("第一张");
+    await user.click(screen.getByRole("button", { name: "Good" }));
+    await user.click(screen.getByRole("button", { name: "下一张" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("第一张")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "下一张" }));
+    await screen.findByText("第二张");
+    await user.click(screen.getByRole("button", { name: "Easy" }));
+    await user.click(screen.getByRole("button", { name: "下一张" }));
+    await screen.findByRole("heading", { name: "本轮复习完成" });
+
+    const [failed, retried, next] = sentRatings("session-004");
+    expect([failed.card_id, retried.card_id, next.card_id]).toEqual(["card-1", "card-1", "card-2"]);
+    expect(failed.request_id).toMatch(UUID_PATTERN);
+    expect(retried.request_id).toBe(failed.request_id);
+    expect(next.request_id).toMatch(UUID_PATTERN);
+    expect(next.request_id).not.toBe(failed.request_id);
+  });
+
+  it("loads the session again when the rating conflicts with another one", async () => {
+    const user = userEvent.setup();
+    mockFetch
+      .mockResolvedValueOnce(sessionResponse("session-005", [["card-1", "第一张"], ["card-2", "第二张"]]))
+      .mockResolvedValueOnce(jsonResponse({ detail: "card was changed by another request" }, 409))
+      .mockResolvedValueOnce(sessionResponse("session-006", [["card-2", "第二张"]]))
+      .mockResolvedValueOnce(rateResponse())
+      .mockResolvedValueOnce(jsonResponse({ detail: "unavailable" }, 503));
+    vi.stubGlobal("fetch", mockFetch);
+    renderSession();
+
+    await screen.findByText("第一张");
+    await user.click(screen.getByRole("button", { name: "Good" }));
+    await user.click(screen.getByRole("button", { name: "下一张" }));
+
+    expect(await screen.findByText("第二张")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("这张卡刚刚在别处更新过，已重新加载待复习的卡片。");
+    expect(screen.getByText("1 / 1")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Good" }));
+    await user.click(screen.getByRole("button", { name: "下一张" }));
+    await screen.findByRole("heading", { name: "本轮复习完成" });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(sentRatings("session-006")).toHaveLength(1);
+    expect(sentRatings("session-006")[0].request_id).not.toBe(sentRatings("session-005")[0].request_id);
   });
 
   it("shows the interval the server computed for each rating, and updates it per card", async () => {

@@ -1,0 +1,37 @@
+version: v0.11-review-rate-idempotent
+changes_from: v0.10-review-fsrs
+endpoints:
+  - method: POST
+    path: /review/session/{session_id}/rate
+    auth: session
+    request:
+      body:
+        card_id: string
+        rating_source: manual | ai
+        rating_value: again | hard | good | easy
+        user_answer: string(optional, <=500)
+        request_id: uuid(optional)
+    response:
+      status: 200
+      body:
+        next_due_at: datetime
+        updated_fsrs_state:
+          due_at: datetime
+          stability: number
+          difficulty: number
+          reps: integer
+          lapses: integer
+    errors:
+      - status: 404
+        when: 会话不存在，或卡片不在会话中
+      - status: 409
+        when: 读取卡片之后它被别的请求改过，或 request_id 已用于另一个用户、会话或卡片
+      - status: 422
+        when: 请求体不合法，包括 request_id 不是 UUID
+rules:
+  - 除上面列出的接口外，其余复习接口沿用 v0.10。
+  - request_id 标识「这张卡的这一次评级」。请求失败或超时后重试必须用同一个值，评级成功或换卡后换新的。
+  - 同一个 request_id 再次到达时返回第一次的结果，不再推进排期；即使这次的 rating_value 不同，也以第一次为准。
+  - 不带 request_id 的请求照常处理，但不防重复提交。
+  - 复习日志和卡片排期同时写入，或都不写入。返回 409 时两者都没有写入。
+  - 前端收到 409 后重新拉取复习会话。

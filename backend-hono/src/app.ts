@@ -7,9 +7,11 @@ import { and, desc, eq, gte, lt, lte, sql } from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { type ContentfulStatusCode } from 'hono/utils/http-status';
-import { type DrizzleD1Database, drizzle } from 'drizzle-orm/d1';
+import { drizzle } from 'drizzle-orm/d1';
 import { z } from 'zod';
 import { createBetterAuth } from './auth';
+import { type Database, isUniqueConstraintError } from './data/database';
+import { recordRating } from './data/review';
 import * as schema from './db/schema';
 import {
   newCardState,
@@ -80,9 +82,7 @@ type AppOptions = {
   getSpeech?: (c: Context<AppEnv>, config: SpeechConfig) => SpeechToTextAdapter;
 };
 
-type Database = DrizzleD1Database<typeof schema>;
 type ValidationSource = 'body' | 'path';
-type RatingSource = 'manual' | 'ai';
 
 const DEFAULT_DECK_NAME = '默认组';
 const RECORD_SAVE_GENERATED_TEXT_MAX_LENGTH = 300;
@@ -226,7 +226,9 @@ const reviewRateSchema = z.object({
     .refine((value) => value.length > 0, 'card_id must not be empty'),
   rating_source: z.enum(['manual', 'ai']),
   rating_value: z.enum(['again', 'hard', 'good', 'easy']),
-  user_answer: z.string().max(500).optional()
+  user_answer: z.string().max(500).optional(),
+  // Optional: the backend deploys before the frontend, so pages already open still send requests without it.
+  request_id: z.uuid().optional()
 });
 
 /**
@@ -593,10 +595,6 @@ async function isCardBoundToSession(db: Database, sessionId: string, cardId: str
     )
     .limit(1);
   return Boolean(row?.cardId);
-}
-
-function isUniqueConstraintError(error: unknown) {
-  return error instanceof Error && /unique/i.test(error.message);
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -1162,39 +1160,30 @@ export function createApp(options: AppOptions = {}) {
 
       const now = Date.now();
       const nextState = rate(card, payload.rating_value, now);
-
-      await db
-        .update(schema.cards)
-        .set({
-          ...nextState,
-          updatedAt: now
-        })
-        .where(eq(schema.cards.cardId, card.cardId));
-
-      await db.insert(schema.reviewLogs).values({
-        reviewLogId: randomUUID(),
-        userId: currentUser.userId,
-        cardId: card.cardId,
+      const snapshot = await recordRating(db, {
+        card,
         sessionId,
-        ratingSource: payload.rating_source as RatingSource,
-        finalRating: payload.rating_value as Rating,
-        isNewCard: card.reps === 0,
-        ratedAt: now,
-        fsrsSnapshot: JSON.stringify({
-          algorithm: SCHEDULING_ALGORITHM,
-          due_at: toIsoTime(nextState.dueAt),
-          stability: nextState.stability,
-          difficulty: nextState.difficulty,
-          reps: nextState.reps,
-          lapses: nextState.lapses
-        })
+        requestId: payload.request_id ?? null,
+        ratingSource: payload.rating_source,
+        rating: payload.rating_value,
+        nextState,
+        snapshot: { algorithm: SCHEDULING_ALGORITHM, ...buildFsrsStateResponse(nextState) },
+        ratedAt: now
       });
-
+      if (!snapshot) {
+        return c.json({ detail: 'card was changed by another request' }, 409);
+      }
       await refreshDeckCounts(db, card.deckId);
 
       return c.json({
-        next_due_at: toIsoTime(nextState.dueAt),
-        updated_fsrs_state: buildFsrsStateResponse(nextState)
+        next_due_at: snapshot.due_at,
+        updated_fsrs_state: {
+          due_at: snapshot.due_at,
+          stability: snapshot.stability,
+          difficulty: snapshot.difficulty,
+          reps: snapshot.reps,
+          lapses: snapshot.lapses
+        }
       });
     }
   );

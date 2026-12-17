@@ -53,6 +53,10 @@ export function ReviewSessionPage() {
   const [selectedRating, setSelectedRating] = useState<ReviewRatingValue | null>(null);
   const [aiResult, setAiResult] = useState<ReviewAiScoreResult | null>(null);
   const [ratingStats, setRatingStats] = useState<RatingStats>(createInitialStats());
+  // Belongs to the current card's rating, not to the click: a retry after a timeout must reuse it.
+  const [ratingRequestId, setRatingRequestId] = useState(() => crypto.randomUUID());
+  const [reloadCount, setReloadCount] = useState(0);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let disposed = false;
@@ -76,6 +80,7 @@ export function ReviewSessionPage() {
         setSummaryStatus("idle");
         setSessionSummary(null);
         setRatingStats(createInitialStats());
+        setRatingRequestId(crypto.randomUUID());
         setLoadStatus("ready");
       } catch (error) {
         if (disposed) {
@@ -94,7 +99,7 @@ export function ReviewSessionPage() {
     return () => {
       disposed = true;
     };
-  }, [deckId]);
+  }, [deckId, reloadCount]);
 
   const currentCard = cards[currentIndex];
   const isDone = loadStatus === "ready" && currentIndex >= cards.length;
@@ -226,7 +231,10 @@ export function ReviewSessionPage() {
         ratingSource,
         ratingValue: selectedRating,
         userAnswer: userAnswer.trim() || undefined,
+        requestId: ratingRequestId,
       });
+      setNotice("");
+      setRatingRequestId(crypto.randomUUID());
       setRatingStats((previous) => ({ ...previous, [selectedRating]: previous[selectedRating] + 1 }));
       setCurrentIndex((previous) => previous + 1);
       setUserAnswer("");
@@ -234,7 +242,10 @@ export function ReviewSessionPage() {
       setSelectedRating(null);
       setAiResult(null);
     } catch (error) {
-      if (error instanceof ReviewApiError) {
+      if (error instanceof ReviewApiError && error.status === 409) {
+        setNotice("这张卡刚刚在别处更新过，已重新加载待复习的卡片。");
+        setReloadCount((previous) => previous + 1);
+      } else if (error instanceof ReviewApiError) {
         setErrorMessage(error.message);
       } else if (error instanceof Error) {
         setErrorMessage(error.message);
@@ -292,6 +303,11 @@ export function ReviewSessionPage() {
       </article>
 
       <article className="rounded-2xl border border-orange-100 bg-white p-6 shadow-sm">
+        {notice ? (
+          <p role="status" className="mb-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-amber-800">
+            {notice}
+          </p>
+        ) : null}
         {isDone ? (
           <div>
             <h1 className="text-2xl font-bold text-amber-800">本轮复习完成</h1>
