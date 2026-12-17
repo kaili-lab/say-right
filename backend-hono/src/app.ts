@@ -3,7 +3,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { zValidator } from '@hono/zod-validator';
-import { and, desc, eq, gte, lt, lte, sql } from 'drizzle-orm';
+import { and, eq, gte, lt, lte, sql } from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { type ContentfulStatusCode } from 'hono/utils/http-status';
@@ -12,7 +12,8 @@ import { z } from 'zod';
 import { createBetterAuth } from './auth';
 import { type Database, isUniqueConstraintError } from './data/database';
 import { listDecksWithCounts } from './data/decks';
-import { recordRating } from './data/review';
+import { createReviewSession, getStudyStats, recordRating } from './data/review';
+import { ensureDomainUser } from './data/users';
 import * as schema from './db/schema';
 import {
   newCardState,
@@ -417,25 +418,6 @@ async function resolveCurrentUser(c: Context<AppEnv>, auth: AuthInstance): Promi
       ? current.user.name.trim()
       : null
   };
-}
-
-async function ensureDomainUser(db: Database, user: CurrentUser) {
-  await db
-    .insert(schema.users)
-    .values({
-      userId: user.userId,
-      email: user.email,
-      passwordHash: 'better-auth-session',
-      nickname: user.name,
-      createdAt: Date.now()
-    })
-    .onConflictDoUpdate({
-      target: schema.users.userId,
-      set: {
-        email: user.email,
-        nickname: user.name
-      }
-    });
 }
 
 async function findOwnedDeckById(db: Database, userId: string, deckId: string) {
@@ -1019,19 +1001,11 @@ export function createApp(options: AppOptions = {}) {
       const selectedCards = [...reviewCards.slice(0, reviewQuota), ...newCards.slice(0, newQuota)];
 
       const sessionId = randomUUID();
-      await db.insert(schema.reviewSessions).values({
-        sessionId,
-        userId: currentUser.userId,
-        deckId,
-        createdAt: now
-      });
-      for (let index = 0; index < selectedCards.length; index += 1) {
-        await db.insert(schema.reviewSessionCards).values({
-          sessionId,
-          cardId: selectedCards[index]!.cardId,
-          ord: index
-        });
-      }
+      await createReviewSession(
+        db,
+        { sessionId, userId: currentUser.userId, deckId, createdAt: now },
+        selectedCards.map((card) => card.cardId)
+      );
 
       return c.json({
         session_id: sessionId,
@@ -1212,33 +1186,12 @@ export function createApp(options: AppOptions = {}) {
     const totalDue = decks.reduce((sum, deck) => sum + deck.reviewableCount, 0);
     const recentDecks = decks.slice(-3).reverse();
 
-    const reviewLogs = await db
-      .select({
-        cardId: schema.reviewLogs.cardId,
-        finalRating: schema.reviewLogs.finalRating,
-        ratedAt: schema.reviewLogs.ratedAt,
-        reviewLogId: schema.reviewLogs.reviewLogId
-      })
-      .from(schema.reviewLogs)
-      .where(eq(schema.reviewLogs.userId, currentUser.userId))
-      .orderBy(desc(schema.reviewLogs.ratedAt), desc(schema.reviewLogs.reviewLogId));
-
-    const studyDays = new Set<string>();
-    const latestRatingByCard = new Map<string, Rating>();
-    for (const log of reviewLogs) {
-      studyDays.add(new Date(log.ratedAt).toISOString().slice(0, 10));
-      if (!latestRatingByCard.has(log.cardId)) {
-        latestRatingByCard.set(log.cardId, log.finalRating as Rating);
-      }
-    }
-    const masteredCount = [...latestRatingByCard.values()].filter(
-      (rating) => rating === 'good' || rating === 'easy'
-    ).length;
+    const { studyDays, masteredCount } = await getStudyStats(db, currentUser.userId);
 
     return c.json({
       display_name: resolveDisplayName(currentUser),
       insight: pickDailyInsight(currentUser.userId, now),
-      study_days: studyDays.size,
+      study_days: studyDays,
       mastered_count: masteredCount,
       total_cards: totalCards,
       total_due: totalDue,

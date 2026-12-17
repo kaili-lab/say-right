@@ -99,3 +99,49 @@ async function findFirstResult(
     .limit(1);
   return log ? (JSON.parse(log.fsrsSnapshot) as RatingSnapshot) : null;
 }
+
+// D1 accepts at most 100 bound parameters per statement, and a session card takes three.
+// LibSQL has no such limit, so only the tests on D1 notice when this is exceeded.
+const SESSION_CARDS_PER_INSERT = Math.floor(100 / 3);
+
+/** Creates a review session together with its cards, in the given order, or creates nothing. */
+export async function createReviewSession(
+  db: Database,
+  session: typeof schema.reviewSessions.$inferInsert,
+  cardIds: string[]
+) {
+  const rows = cardIds.map((cardId, ord) => ({ sessionId: session.sessionId, cardId, ord }));
+  const cardInserts = [];
+  for (let start = 0; start < rows.length; start += SESSION_CARDS_PER_INSERT) {
+    cardInserts.push(
+      db.insert(schema.reviewSessionCards).values(rows.slice(start, start + SESSION_CARDS_PER_INSERT))
+    );
+  }
+  await db.batch([db.insert(schema.reviewSessions).values(session), ...cardInserts]);
+}
+
+/** Days (UTC) with at least one review, and cards whose latest rating is good or easy. */
+export async function getStudyStats(db: Database, userId: string) {
+  const { reviewLogs } = schema;
+  const logs = db
+    .select({
+      // The divisor is written into the SQL: a bound number may arrive as a float and would not truncate.
+      day: sql<number>`${reviewLogs.ratedAt} / 86400000`.as('day'),
+      finalRating: reviewLogs.finalRating,
+      recency: sql<number>`row_number() over (
+        partition by ${reviewLogs.cardId}
+        order by ${reviewLogs.ratedAt} desc, ${reviewLogs.reviewLogId} desc
+      )`.as('recency')
+    })
+    .from(reviewLogs)
+    .where(eq(reviewLogs.userId, userId))
+    .as('logs');
+
+  const [stats] = await db
+    .select({
+      studyDays: sql<number>`count(distinct ${logs.day})`,
+      masteredCount: sql<number>`count(case when ${logs.recency} = 1 and ${logs.finalRating} in ('good', 'easy') then 1 end)`
+    })
+    .from(logs);
+  return stats ?? { studyDays: 0, masteredCount: 0 };
+}

@@ -23,17 +23,23 @@ export async function startLocalD1() {
 
 type Statement = ReturnType<D1Binding['prepare']>;
 
-/**
- * Wraps a D1 binding so that a test can act between a handler's reads and its writes.
- * `before` sees the SQL of every statement or batch and may delay it.
- */
-export function interceptD1(binding: D1Binding, before: (sql: string) => Promise<void>) {
+type D1Hooks = {
+  /** Sees the SQL of every statement or batch and may delay it. */
+  before?: (sql: string) => Promise<void>;
+  /** Called once per round trip, with the number of rows it returned. */
+  after?: (sql: string, rowCount: number) => void;
+};
+
+/** Wraps a D1 binding so that a test can act between a handler's reads and its writes, or record its queries. */
+export function interceptD1(binding: D1Binding, { before, after }: D1Hooks) {
   const originals = new WeakMap<object, { statement: Statement; sql: string }>();
 
   function wrap(statement: Statement, sql: string): Statement {
     const run = (method: 'run' | 'all' | 'raw') => async () => {
-      await before(sql);
-      return (statement[method] as () => Promise<unknown>)();
+      await before?.(sql);
+      const result = await (statement[method] as () => Promise<unknown[] | { results?: unknown[] }>)();
+      after?.(sql, Array.isArray(result) ? result.length : (result.results?.length ?? 0));
+      return result;
     };
     const wrapped = {
       bind: (...params: unknown[]) => wrap(statement.bind(...params), sql),
@@ -49,8 +55,13 @@ export function interceptD1(binding: D1Binding, before: (sql: string) => Promise
     prepare: (sql: string) => wrap(binding.prepare(sql), sql),
     batch: async (statements: Statement[]) => {
       const batch = statements.map((statement) => originals.get(statement)!);
-      await before(batch.map(({ sql }) => sql).join(';\n'));
-      return binding.batch(batch.map(({ statement }) => statement));
+      const sql = batch.map((item) => item.sql).join(';\n');
+      await before?.(sql);
+      const results: Array<{ results: unknown[] }> = await binding.batch(
+        batch.map(({ statement }) => statement)
+      );
+      after?.(sql, results.reduce((sum, result) => sum + result.results.length, 0));
+      return results;
     }
   } as unknown as D1Binding;
   return drizzle(intercepted, { schema });
